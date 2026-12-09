@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY frontend/package.json frontend/package.json
 COPY backend/package.json backend/package.json
-RUN npm ci --omit=dev --workspace @gx404/backend --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --workspace @vip-manager/backend --ignore-scripts && npm cache clean --force
 COPY backend/src backend/src
 COPY backend/migrations backend/migrations
 COPY backend/scripts backend/scripts

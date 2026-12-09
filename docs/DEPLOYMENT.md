@@ -8,7 +8,7 @@
 
     docker version
     docker compose version
-    git clone https://github.com/Gx404/vip-manager.git
+    # 先从 README 的仓库链接克隆源码，再进入项目目录。
     cd vip-manager
     cp .env.example .env
     chmod 600 .env
@@ -75,7 +75,7 @@
 也可在完整源码根目录用 Node.js 24.14+：
 
     npm ci
-    npm run start --workspace @gx404/backend
+    npm run start --workspace @vip-manager/backend
 
 独立 Node 模式读取根目录 .env，默认 API 为 127.0.0.1:3000，数据库默认在 backend/data/memberships.sqlite。不同域名部署时，前端构建设置 VITE_API_BASE_URL，后端仍将 PUBLIC_ORIGIN 设为前端来源；两边使用 HTTPS，并同步调整 CSP 与 Cookie 策略。
 

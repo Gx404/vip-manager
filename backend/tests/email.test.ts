@@ -8,14 +8,14 @@ import nodemailer from "nodemailer";
 import { readConfig } from "../src/config.ts";
 import { SmtpMailer, safeMailError, type MailMessage } from "../src/email.ts";
 
-const env = { SMTP_USER:"owner@qq.com", SMTP_PASSWORD:"test-only-secret", EMAIL_FROM:"", EMAIL_TO:"", EMAIL_NOTIFICATIONS:"true" };
-const message: MailMessage = { from:"owner@qq.com", to:"owner@qq.com", subject:"会员到期提醒", text:"百度网盘将在七天后到期。" };
+const env = { SMTP_USER:"user@example.com", SMTP_PASSWORD:"test-only-secret", EMAIL_FROM:"", EMAIL_TO:"", EMAIL_NOTIFICATIONS:"true" };
+const message: MailMessage = { from:"user@example.com", to:"user@example.com", subject:"会员到期提醒", text:"百度网盘将在七天后到期。" };
 
 test("邮件默认关闭，空地址回退到发件邮箱，禁止明文及地址注入", () => {
   assert.equal(readConfig({}).email.enabled, false);
-  assert.equal(readConfig(env).email.to, "owner@qq.com");
+  assert.equal(readConfig(env).email.to, "user@example.com");
   assert.throws(() => readConfig({ ...env, SMTP_SECURE:"false" }), /SMTP_SECURE/);
-  assert.throws(() => readConfig({ ...env, EMAIL_TO:"owner@qq.com\r\nBcc:other@example.com" }));
+  assert.throws(() => readConfig({ ...env, EMAIL_TO:"user@example.com\r\nBcc:other@example.com" }));
   assert.throws(() => readConfig({ ...env, SMTP_PORT:"0" }));
   assert.throws(() => readConfig({ ...env, EMAIL_REMINDER_HOUR:"24" }));
 });
@@ -41,7 +41,7 @@ test("传输强制 TLS 验证、禁用协议日志及外部内容，关闭资源
     return { sendMail:async mail => { assert.deepEqual(mail, message); return { accepted:[mail.to], rejected:[] }; }, close:() => { closed = true; } };
   });
   await mailer.send(message); assert.ok(closed);
-  await assert.rejects(mailer.send({ ...message, to:"owner@qq.com\r\nRCPT TO:<other@example.com>" }));
+  await assert.rejects(mailer.send({ ...message, to:"user@example.com\r\nRCPT TO:<other@example.com>" }));
   const error = safeMailError(Object.assign(new Error("test-only-secret"), { code:"EAUTH" }));
   assert.equal(error.retryable, false); assert.ok(!String(error).includes("test-only-secret"));
 });

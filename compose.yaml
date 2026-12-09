@@ -1,4 +1,4 @@
-name: gx404-memberships
+name: vip-manager
 services:
   backend:
     build:
@@ -11,9 +11,12 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Please set PUBLIC_ORIGIN in .env}
       PUBLIC_DASHBOARD: ${PUBLIC_DASHBOARD:-false}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Please set ADMIN_PASSWORD in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_BOOTSTRAP_FILE: /app/backend/data/bootstrap-password
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Shanghai}
+      TZ: ${TZ:-${APP_TIMEZONE:-Asia/Taipei}}
+      APP_TITLE: ${APP_TITLE:-VIP Manager}
+      BARK_DEFAULT_SERVER_URL: ${BARK_DEFAULT_SERVER_URL:-https://api.day.app}
       TRUST_PROXY: "true"
       TRUSTED_PROXY_RANGES: ${TRUSTED_PROXY_RANGES:-loopback,linklocal,uniquelocal}
       EMAIL_CONFIG_FILE: /app/backend/data/email-settings.json
@@ -43,6 +46,10 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_APP_TITLE: ${VITE_APP_TITLE:-${APP_TITLE:-VIP Manager}}
+        VITE_TIME_ZONE: ${TZ:-${APP_TIMEZONE:-Asia/Taipei}}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
     restart: unless-stopped
     depends_on:
       backend:

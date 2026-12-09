@@ -32,7 +32,7 @@ try {
   const config = readConfig({ ...process.env, ...settings, EMAIL_CONFIG_FILE: "" });
   console.log("正在发送一封测试邮件…");
   try {
-    await new SmtpMailer(config.email).send({ from: address, to: address, subject: "Gx404 会员提醒测试",
+    await new SmtpMailer(config.email).send({ from: address, to: address, subject: "会员提醒测试",
       text: `这是一封配置验证邮件。\n\n看板：${config.publicOrigin}\n\n配置完成并重启后，每天上午 9 点起按订阅设置发送到期提醒。请同时检查收件箱和垃圾邮件。` });
   } catch (error) { throw safeMailError(error); }
   const filename = resolve(process.env.EMAIL_CONFIG_FILE);

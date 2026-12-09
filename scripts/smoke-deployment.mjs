@@ -105,7 +105,7 @@ async function main() {
     assert.equal(item.amount, 1.23);
     const automatic = original.items.find(record => record.id === automaticId);
     assert.ok(automatic, "Automatic record must survive restart");
-    const today = dateInTimeZone(new Date(), process.env.APP_TIMEZONE || "Asia/Shanghai");
+    const today = dateInTimeZone(new Date(), process.env.TZ || process.env.APP_TIMEZONE || "Asia/Taipei");
     assert.ok(automatic.startDate <= today && automatic.endDate > today, "Startup task must catch up without a browser or renew request");
     assert.equal(automatic.version, 1, "Catch-up must be a single atomic update");
     assert.equal(automatic.note, "auto-record-survives-restart");

@@ -1,3 +1,4 @@
+import { DEFAULT_TIME_ZONE } from "../../shared/display-settings.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -68,7 +69,7 @@ export class PaymentService {
   private clock: () => Date;
   constructor(db: DatabaseSync, rates = new ExchangeRates(), options: PaymentOptions = {}) {
     this.db = db; this.rates = rates;
-    this.timeZone = options.timeZone ?? process.env.APP_TIMEZONE ?? "Asia/Shanghai";
+    this.timeZone = options.timeZone ?? process.env.APP_TIMEZONE ?? DEFAULT_TIME_ZONE;
     this.clock = options.clock ?? (() => new Date());
   }
   all(owner: number) { return this.db.prepare("SELECT * FROM subscription_renewal_logs WHERE user_id=? ORDER BY created_at DESC,id DESC").all(owner).map(renewalFromRow); }

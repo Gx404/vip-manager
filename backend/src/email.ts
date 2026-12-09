@@ -3,7 +3,7 @@ import { Socket } from "node:net";
 import type { SMTPTransportOptions } from "nodemailer/lib/smtp-transport";
 import type { EmailConfig } from "./config.ts";
 
-export type MailMessage = { from: string; to: string; subject: string; text: string; messageId?: string };
+export type MailMessage = { from: string; to: string; subject: string; text: string; html?: string; messageId?: string };
 type Transport = { sendMail: (message: MailMessage) => Promise<{ accepted: unknown[]; rejected: unknown[] }>; close: () => void };
 export type TransportFactory = (options: SMTPTransportOptions) => Transport;
 

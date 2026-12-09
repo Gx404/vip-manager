@@ -1,3 +1,4 @@
+import { appTimeZone } from "@/lib/app-settings";
 import { apiRequest } from "@/lib/api";
 import { dateInTimeZone } from "../../../shared/billing.ts";
 import { RenewalPaymentFields } from "@/components/renewal-payment-fields";
@@ -5,7 +6,7 @@ import { defaultPaymentDate, type RenewalPaymentInput } from "../../../shared/pa
 import type { RenewalLog } from "../../../shared/renewals.ts";
 
 type Props = {today?:string;target:RenewalLog;onDone:()=>void;onCancel:()=>void;onBusyChange:(busy:boolean)=>void};
-export function PaymentForm({today=dateInTimeZone(new Date(),"Asia/Shanghai"),target,onDone,onCancel,onBusyChange}: Props) {
+export function PaymentForm({today=dateInTimeZone(new Date(),appTimeZone),target,onDone,onCancel,onBusyChange}: Props) {
   const payment = target.payment;
   const initial: RenewalPaymentInput = {amount:payment?.amount ?? target.amount ?? 0,currency:payment?.currency ?? target.currency ?? "CNY",paidOn:defaultPaymentDate(target,today),note:payment?.note ?? ""};
   async function save(entry: RenewalPaymentInput) {

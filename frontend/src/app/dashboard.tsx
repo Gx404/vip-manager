@@ -28,7 +28,8 @@ import { ReportPage } from "@/components/report-page";
 import { CurrencyFields, type CurrencyDraft } from "@/components/currency-fields";
 import { DashboardOverview } from "@/components/dashboard-overview";
 import { CompactDialogHeader, ContextHelp } from "@/components/context-help";
-import { EmailReminders } from "@/components/email-reminders";
+import { ReminderSettings } from "@/components/reminder-settings";
+import { appTimeZone, appTitle } from "@/lib/app-settings";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AmbientRain } from "@/components/ambient-rain";
 
@@ -61,8 +62,8 @@ function downloadCalendar(item: Subscription) {
   const nextDay = shiftDate(item.endDate, 1).replaceAll("-", "");
   const trigger = item.reminderDays > 0 ? `-P${item.reminderDays}D` : "-PT0M";
   const ics = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gx404//Memberships//CN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-    `UID:${item.id}@gx404-memberships`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VIP Manager//Memberships//CN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    `UID:${item.id}@vip-manager.local`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`,
     `DTSTART;VALUE=DATE:${start}`, `DTEND;VALUE=DATE:${nextDay}`, `SUMMARY:${escapeIcs(`${item.name} 到期`)}`,
     `DESCRIPTION:${escapeIcs(`${item.plan || "会员订阅"} · ${money(item.amount, item.currency)} · 续费方式：${item.autoRenew ? "自动续费" : "手动续费"}`)}`,
     "BEGIN:VALARM", `TRIGGER:${trigger}`, "ACTION:DISPLAY", `DESCRIPTION:${escapeIcs(`${item.name} 即将到期`)}`, "END:VALARM",
@@ -79,8 +80,8 @@ function downloadCalendar(item: Subscription) {
 }
 
 export default function Dashboard() {
-  const [timeZone, setTimeZone] = useState("Asia/Shanghai");
-  const [today, setToday] = useState(() => dateInTimeZone(new Date(), "Asia/Shanghai"));
+  const [timeZone, setTimeZone] = useState(appTimeZone);
+  const [today, setToday] = useState(() => dateInTimeZone(new Date(), appTimeZone));
   const [spending, setSpending] = useState<DashboardSnapshot["spending"]>();
   const [items, setItems] = useState<Subscription[]>([]);
   const [publicDashboard, setPublicDashboard] = useState(false);
@@ -414,7 +415,7 @@ export default function Dashboard() {
     <AmbientRain />
     <main className="dashboard">
       <header className={`topbar${authRequired ? " guest-topbar" : ""}`}>
-        <div className="brand"><h1>Gx404<span className="brand-dot">.</span></h1><span className="brand-divider" /><span className="brand-caption">会员看板</span></div>
+        <div className="brand"><h1>{appTitle}</h1><span className="brand-divider" /><span className="brand-caption">会员看板</span></div>
         <div className="header-actions">
           <ThemeToggle />
           {!authRequired && <div className="header-toolbox" role="toolbar" aria-label="会员工具">
@@ -469,7 +470,7 @@ export default function Dashboard() {
 
     <Dialog open={!authRequired && showReminders} onOpenChange={open => {if (!emailSettingsBusy) setShowReminders(open);}}><DialogContent className="membership-dialog" showCloseButton={!emailSettingsBusy} onEscapeKeyDown={event => {if(emailSettingsBusy) event.preventDefault();}} onPointerDownOutside={event => {if(emailSettingsBusy) event.preventDefault();}}>
       <CompactDialogHeader title="到期提醒" helpLabel="到期提醒说明" help={<><p>只按未过期订阅的提前提醒设置展示。已过期订阅保留在分类栏的「已过期」中，不再催续。</p><p>网页内提醒只在打开页面时显示。导出 .ics 并导入日历后，可由日历应用通知；续费后需重新导出。</p></>} />
-      {!authRequired && showReminders && <EmailReminders onBusyChange={setEmailSettingsBusy} />}
+      {!authRequired && showReminders && <ReminderSettings onBusyChange={setEmailSettingsBusy} />}
       <div className="reminder-list">{due.length ? due.map(item => <div key={item.id}><span><strong>{item.name}</strong><small>{item.endDate} · {money(item.amount, item.currency)}</small></span><b className="amber">{remaining(item, today) === 0 ? "今日到期" : `${remaining(item, today)} 天后到期`}</b><button className="button light" disabled={emailSettingsBusy} aria-label={`管理${item.name}`} onClick={() => { setShowReminders(false); edit(item); }}>管理</button><button aria-label={`导出${item.name}日历`} className="icon-button" onClick={() => void downloadCalendar(item)}><Download size={16} /></button></div>) : <p className="muted">暂无到期提醒。已过期订阅可在分类栏的「已过期」中查看。</p>}</div>
     </DialogContent></Dialog>
 

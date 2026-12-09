@@ -1,4 +1,4 @@
-/* Visual hierarchy and neutral palette match the Gx404 VPS dashboard. */
+/* Dashboard surfaces and theme colors. */
 :root, :root[data-appearance="light"] {
   color-scheme: light;
   --background: #f4f4f5;

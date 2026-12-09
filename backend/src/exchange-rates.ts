@@ -1,3 +1,4 @@
+import { DEFAULT_TIME_ZONE } from "../../shared/display-settings.ts";
 import { z } from "zod";
 import { currencyCodes, type HistoricalRate } from "../../shared/currency.ts";
 import { dateSchema } from "./validation.ts";
@@ -17,7 +18,7 @@ export class ExchangeRates {
   async lookup(input: unknown): Promise<HistoricalRate> {
     const { currency, date } = rateQuerySchema.parse(input);
     if (currency === "CNY") return { currency, requestedDate: date, rateDate: date, rate: 1, source: "manual" };
-    if (date > dateInTimeZone(new Date(), process.env.APP_TIMEZONE ?? "Asia/Shanghai")) throw new ApiError(400, "查询日期不能晚于今天。");
+    if (date > dateInTimeZone(new Date(), process.env.APP_TIMEZONE ?? DEFAULT_TIME_ZONE)) throw new ApiError(400, "查询日期不能晚于今天。");
     const key = currency + ":" + date;
     const cached = this.cache.get(key);
     if (cached && cached.expires > Date.now()) return cached.value;

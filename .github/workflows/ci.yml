@@ -60,7 +60,7 @@ jobs:
       COOKIE_SECURE: "false"
       BIND_ADDRESS: 127.0.0.1
       HTTP_PORT: "8080"
-      APP_TIMEZONE: Asia/Shanghai
+      TZ: Asia/Taipei
       VIP_SMOKE_ALLOW_WRITE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

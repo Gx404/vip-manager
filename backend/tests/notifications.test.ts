@@ -10,8 +10,8 @@ import { startNotificationScheduler } from "../src/renewal-scheduler.ts";
 import type { Subscription } from "../../shared/subscriptions.ts";
 
 const config = readConfig({
-  PUBLIC_ORIGIN: "https://frontend.test", EMAIL_NOTIFICATIONS: "true", SMTP_USER: "owner@qq.com", SMTP_PASSWORD: "test-only-secret",
-  EMAIL_FROM: "owner@qq.com", EMAIL_TO: "owner@qq.com", EMAIL_REMINDER_HOUR: "9", EMAIL_REMINDER_MINUTE: "0",
+  PUBLIC_ORIGIN: "https://frontend.test", EMAIL_NOTIFICATIONS: "true", SMTP_USER: "user@example.com", SMTP_PASSWORD: "test-only-secret",
+  EMAIL_FROM: "user@example.com", EMAIL_TO: "user@example.com", EMAIL_REMINDER_HOUR: "9", EMAIL_REMINDER_MINUTE: "0",
 });
 const record = (changes: Partial<Subscription> = {}): Subscription => ({
   id: randomUUID(), name: "百度网盘", plan: "超级会员", category: "云盘存储", amount: 198, cycle: "yearly", customDays: 30,
@@ -29,7 +29,7 @@ test("邮件提醒按账期去重，修改到期日后生成新提醒", async t 
   assert.equal(await notifications.sendDueReminders(new Date("2026-10-08T00:59:00Z")), 0); // 08:59 local, before configured time.
   assert.equal(await notifications.sendDueReminders(new Date("2026-10-08T01:00:00Z")), 1);
   assert.equal(await notifications.sendDueReminders(new Date("2026-10-08T02:00:00Z")), 0);
-  assert.equal(messages.length, 1); assert.match(messages[0].subject, /1 项订阅/); assert.match(messages[0].text, /百度网盘/);
+  assert.equal(messages.length, 1); assert.match(messages[0].subject, /百度网盘 7 天后到期/); assert.match(messages[0].text, /百度网盘/);
   assert.ok(!messages[0].text.includes("private"));
   const changed = { ...item, endDate: "2026-10-20", version: 0 };
   service.execute(1, { action: "update", id: item.id, version: item.version, item: changed });
@@ -58,13 +58,13 @@ test("测试邮件不回显授权码，冷却和状态不会因服务重建而�
     const messages: MailMessage[] = [];
     const notifications = new EmailNotificationService(db, config, { send: async message => { messages.push(message); } }, () => new Date("2026-10-08T01:00:00Z"));
     await notifications.sendTest(1);
-    assert.equal(messages.length, 1); assert.match(messages[0].subject, /会员提醒测试/); assert.ok(!messages[0].text.includes("test-only-secret"));
+    assert.equal(messages.length, 1); assert.match(messages[0].subject, /^\[测试\]/); assert.ok(!messages[0].text.includes("test-only-secret"));
     const second = new EmailNotificationService(db, config, { send: async message => { messages.push(message); } }, () => new Date("2026-10-08T01:00:30Z"));
     await assert.rejects(second.sendTest(1), { status:429, retryAfterSeconds:30 });
     assert.equal(messages.length, 1);
     const status = second.status(1);
     assert.equal(status.recent[0].status, "sent");
-    assert.equal(status.recipient, "ow***@qq.com");
+    assert.equal(status.recipient, "us***@example.com");
     assert.ok(!JSON.stringify(status).includes("test-only-secret"));
   } finally { db.close(); }
 });

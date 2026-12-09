@@ -5,6 +5,9 @@ import { AuthService, bootstrapAdmin, loginAttemptKey } from "../src/auth.ts";
 import { configurationWarnings, readConfig } from "../src/config.ts";
 import { createApp } from "../src/app.ts";
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, rmdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const password = "test-only-long-admin-password";
 const config = readConfig({ ADMIN_USERNAME: "owner", ADMIN_PASSWORD: password, PUBLIC_ORIGIN: "https://frontend.test" });
@@ -25,6 +28,23 @@ test("eight-character bootstrap passwords work; invalid direct bootstrap cannot 
   await bootstrapAdmin(db,shortConfig);
   assert.match(String(db.prepare("SELECT password_hash FROM users").get()?.password_hash),/^scrypt:/);
   assert.equal((await new AuthService(db,shortConfig).login("owner",shortPassword,"203.0.113.30")).user.username,"owner");
+});
+
+test("Compose bootstrap creates a private random password and preserves the first owner", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "vip-bootstrap-"));
+  const filename = join(directory, "bootstrap-password");
+  const db = openDatabase(":memory:");
+  t.after(() => { db.close(); rmSync(filename, { force: true }); rmdirSync(directory); });
+  const generated = readConfig({ ADMIN_USERNAME: "owner", ADMIN_BOOTSTRAP_FILE: filename });
+  await Promise.all([bootstrapAdmin(db, generated), bootstrapAdmin(db, generated)]);
+  const password = readFileSync(filename, "utf8").trimEnd();
+  assert.match(password, /^[A-Za-z0-9_-]{32}$/);
+  if (process.platform !== "win32") assert.equal(statSync(filename).mode & 0o077, 0);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM users").get()?.count, 1);
+  assert.equal((await new AuthService(db, generated).login("owner", password, "203.0.113.31")).user.username, "owner");
+  rmSync(filename);
+  await bootstrapAdmin(db, generated);
+  assert.equal(existsSync(filename), false);
 });
 
 test("composite login buckets isolate usernames and client IPs and are hashed", async t => {

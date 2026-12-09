@@ -1,36 +1,54 @@
+
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { dateInTimeZone } from "../../shared/billing.ts";
-import { remaining, type Subscription } from "../../shared/subscriptions.ts";
-import type { DeliveryState, EmailStatus } from "../../shared/notifications.ts";
-import { money } from "../../shared/currency.ts";
+import { remaining, shiftDate, type Subscription } from "../../shared/subscriptions.ts";
+import type { BarkStatus, DeliveryState, EmailStatus, ReminderPreview } from "../../shared/notifications.ts";
 import type { Config } from "./config.ts";
 import { ApiError } from "./errors.ts";
 import { transaction } from "./database.ts";
 import { SubscriptionService } from "./subscriptions.ts";
 import { SmtpMailer, safeMailError, type MailMessage } from "./email.ts";
+import { BarkSettings, sendBark, type BarkDelivery } from "./bark.ts";
+import { barkReminder, renderReminder, type Reminder, type ReminderContent } from "./reminder-content.ts";
 
-type Candidate = { key: string; item: Subscription; days: number; advanced?: boolean };
+const tables = {
+  email: { deliveries: "email_notification_deliveries", tests: "email_test_attempts", name: "邮件" },
+  bark: { deliveries: "bark_notification_deliveries", tests: "bark_test_attempts", name: "Bark" },
+} as const;
+type Channel = keyof typeof tables;
+type Batch = { channel: "email" } | { channel: "bark"; settings: BarkDelivery };
+type Candidate = Reminder & { key: string; period: string; staged: boolean };
 const retryMinutes = [5, 30, 120, 360];
 const testCooldown = 60_000;
 const leaseMs = 120_000;
 
 function maskedEmail(value: string): string {
   const [local, domain] = value.split("@");
-  return local && domain ? `${local.slice(0, 2)}***@${domain}` : "未配置";
+  return local && domain ? local.slice(0, 2) + "***@" + domain : "未配置";
 }
 
-/** Durable single-owner email digests; never include other accounts or private notes. */
 export class EmailNotificationService {
   private readonly db: DatabaseSync;
   private readonly config: Config;
   private readonly subscriptions: SubscriptionService;
   private readonly sender: Pick<SmtpMailer, "send">;
+  private readonly bark: BarkSettings;
+  private readonly sendPush: typeof sendBark;
   private readonly clock: () => Date;
   private readonly inFlight = new Set<Promise<unknown>>();
 
-  constructor(db: DatabaseSync, config: Config, sender: Pick<SmtpMailer, "send"> = new SmtpMailer(config.email), clock: () => Date = () => new Date()) {
-    this.db = db; this.config = config; this.subscriptions = new SubscriptionService(db, config.timeZone); this.sender = sender; this.clock = clock;
+  constructor(
+    db: DatabaseSync, config: Config, sender: Pick<SmtpMailer, "send"> = new SmtpMailer(config.email),
+    clock: () => Date = () => new Date(), push = sendBark,
+  ) {
+    this.db = db;
+    this.config = config;
+    this.subscriptions = new SubscriptionService(db, config.timeZone);
+    this.sender = sender;
+    this.bark = new BarkSettings(config);
+    this.sendPush = push;
+    this.clock = clock;
   }
 
   private owner(): number | undefined {
@@ -39,28 +57,57 @@ export class EmailNotificationService {
   }
 
   private authorize(user: number): void {
-    if (user !== this.owner()) throw new ApiError(403, "邮件设置仅供主管理员使用。", "EMAIL_OWNER_REQUIRED");
+    if (user !== this.owner()) throw new ApiError(403, "提醒设置仅供主管理员使用。", "EMAIL_OWNER_REQUIRED");
   }
 
-  private expireLeases(now: number): void {
-    const message = "上次发送中断，结果未确认；请先检查收件箱，不会自动重发。";
-    this.db.prepare("UPDATE email_notification_deliveries SET status='uncertain',last_error=?,next_attempt_at=NULL WHERE status='pending' AND updated_at<?").run(message, now - leaseMs);
-    this.db.prepare("UPDATE email_test_attempts SET status='uncertain',last_error=? WHERE status='pending' AND attempted_at<?").run(message, now - leaseMs);
+  private expireLeases(channel: Channel, now: number): void {
+    const message = "上次发送中断，结果待核实。请查看收件箱或设备通知。";
+    const { deliveries, tests } = tables[channel];
+    this.db.prepare("UPDATE " + deliveries + " SET status='uncertain',last_error=?,next_attempt_at=NULL WHERE status='pending' AND updated_at<?")
+      .run(message, now - leaseMs);
+    this.db.prepare("UPDATE " + tests + " SET status='uncertain',last_error=? WHERE status='pending' AND attempted_at<?")
+      .run(message, now - leaseMs);
   }
 
-  /** Return only masked settings and safe recent results for the authenticated owner. */
+  private recent(user: number, channel: Channel) {
+    const { deliveries, tests } = tables[channel];
+    this.expireLeases(channel, this.clock().getTime());
+    const rows = this.db.prepare(
+      "SELECT 'reminder' AS kind,COALESCE(s.name,'已删除订阅') AS name,d.status,d.updated_at AS time,d.last_error AS error " +
+      "FROM " + deliveries + " d LEFT JOIN subscriptions s ON s.user_id=d.user_id AND s.id=d.subscription_id WHERE d.user_id=? " +
+      "UNION ALL SELECT 'test',?,status,attempted_at,last_error FROM " + tests + " WHERE user_id=? ORDER BY time DESC LIMIT 5"
+    ).all(user, "测试" + tables[channel].name, user);
+    const test = this.db.prepare("SELECT attempted_at FROM " + tests + " WHERE user_id=?").get(user);
+    return {
+      testAvailableAt: test ? Number(test.attempted_at) + testCooldown : 0,
+      recent: rows.map(row => ({
+        kind: row.kind as "test" | "reminder", name: String(row.name), status: row.status as DeliveryState,
+        updatedAt: Number(row.time), error: row.error ? String(row.error) : null,
+      })),
+    };
+  }
+
   status(user: number): EmailStatus {
     this.authorize(user);
-    this.expireLeases(this.clock().getTime());
-    const recent = this.db.prepare(`SELECT 'reminder' AS kind,COALESCE(s.name,'已删除订阅') AS name,d.status,d.updated_at AS time,d.last_error AS error
-      FROM email_notification_deliveries d LEFT JOIN subscriptions s ON s.user_id=d.user_id AND s.id=d.subscription_id
-      WHERE d.user_id=? UNION ALL SELECT 'test','测试邮件',status,attempted_at,last_error FROM email_test_attempts WHERE user_id=? ORDER BY time DESC LIMIT 5`).all(user, user);
-    const attempt = this.db.prepare("SELECT attempted_at FROM email_test_attempts WHERE user_id=?").get(user);
     const email = this.config.email;
-    return { enabled: email.enabled, configured: Boolean(email.password && email.username && email.from && email.to), recipient: maskedEmail(email.to),
-      timeZone: this.config.timeZone, reminderHour: email.reminderHour, reminderMinute: email.reminderMinute,
-      testAvailableAt: attempt ? Number(attempt.attempted_at) + testCooldown : 0,
-      recent: recent.map(row => ({ kind: row.kind as "test" | "reminder", name: String(row.name), status: row.status as DeliveryState, updatedAt: Number(row.time), error: row.error ? String(row.error) : null })) };
+    return {
+      enabled: email.enabled, configured: Boolean(email.password && email.username && email.from && email.to),
+      recipient: maskedEmail(email.to), timeZone: this.config.timeZone, reminderHour: email.reminderHour,
+      reminderMinute: email.reminderMinute, ...this.recent(user, "email"),
+    };
+  }
+
+  barkStatus(user: number): BarkStatus {
+    this.authorize(user);
+    const { timeZone, email } = this.config;
+    return { ...this.bark.status(), timeZone, reminderHour: email.reminderHour, reminderMinute: email.reminderMinute,
+      ...this.recent(user, "bark") };
+  }
+
+  saveBark(user: number, settings: unknown) {
+    this.authorize(user);
+    this.bark.save(settings);
+    return this.barkStatus(user);
   }
 
   private async track<T>(pending: Promise<T>): Promise<T> {
@@ -68,104 +115,201 @@ export class EmailNotificationService {
     try { return await pending; } finally { this.inFlight.delete(pending); }
   }
 
-  /** Wait for pending SMTP work before the caller closes SQLite. */
   async drain(): Promise<void> { await Promise.allSettled([...this.inFlight]); }
 
-  /** Persist a one-minute test cooldown before contacting SMTP, including across process restarts. */
-  sendTest(user: number): Promise<void> { return this.track(this.sendTestInternal(user)); }
+  private today(now: Date) { return dateInTimeZone(now, this.config.timeZone); }
 
-  private async sendTestInternal(user: number): Promise<void> {
-    this.authorize(user);
-    if (!this.config.email.password) throw new ApiError(503, "邮件尚未配置，请在提醒中心打开邮件配置。", "EMAIL_NOT_CONFIGURED");
-    const now = this.clock().getTime();
-    transaction(this.db, () => {
-      const last = this.db.prepare("SELECT attempted_at FROM email_test_attempts WHERE user_id=?").get(user);
-      const wait = last ? Number(last.attempted_at) + testCooldown - now : 0;
-      if (wait > 0) throw new ApiError(429, "测试邮件每分钟最多发送一次，请稍后再试。", "EMAIL_TEST_LIMIT", Math.ceil(wait / 1000));
-      this.db.prepare(`INSERT INTO email_test_attempts(user_id,attempted_at,status) VALUES(?,?,'pending')
-        ON CONFLICT(user_id) DO UPDATE SET attempted_at=excluded.attempted_at,status='pending',last_error=NULL`).run(user, now);
-    });
-    try {
-      await this.sender.send(this.message("Gx404 会员提醒测试", `这是一封会员看板测试邮件。\n\n看板：${this.config.publicOrigin}\n你可以关闭网页，后端仍会按设置发送提醒。\n邮件服务器接受邮件不等于已进入收件箱，请同时检查垃圾邮件。`));
-    } catch (error) {
-      const safe = safeMailError(error);
-      this.db.prepare("UPDATE email_test_attempts SET status=?,last_error=? WHERE user_id=? AND attempted_at=?").run(safe.uncertain ? "uncertain" : "failed", safe.message, user, now);
-      throw new ApiError(502, safe.message, safe.uncertain ? "EMAIL_UNCERTAIN" : "EMAIL_SEND_FAILED");
-    }
-    this.db.prepare("UPDATE email_test_attempts SET status='sent',last_error=NULL WHERE user_id=? AND attempted_at=?").run(user, now);
+  private rolloutDay() {
+    const rollout = this.db.prepare("SELECT started_at FROM reminder_rollout WHERE id=1").get();
+    return this.today(new Date(Number(rollout?.started_at)));
   }
 
-  /** Scan after the local reminder time, atomically claim unsent periods, and send a bounded digest. */
+  private candidates(owner: number, today: string, stagesEnabled: boolean): Candidate[] {
+    const found = new Map<string, Candidate>();
+    const add = (item: Subscription, days: number, advanced = false) => {
+      const period = item.id + ":" + item.endDate;
+      const staged = stagesEnabled && item.reminderDays > 1 && days <= 1;
+      const key = staged ? period + ":" + days + "d" : period;
+      found.set(key, { item, days, advanced, period, staged, key });
+    };
+    const previous = this.db.prepare(
+      "SELECT subscription_name,previous_start_date,amount_cents,periods,currency,fx_rate_to_cny,previous_rate_pending FROM subscription_renewal_logs " +
+      "WHERE user_id=? AND subscription_id=? AND kind='automatic' AND previous_end_date=? AND undone_at IS NULL ORDER BY created_at DESC LIMIT 1"
+    );
+    for (const item of this.subscriptions.list(owner).items) {
+      const days = remaining(item, today);
+      if (item.startDate <= today && days >= 0 && days <= item.reminderDays) add(item, days);
+      if (item.autoRenew && (item.reminderDays === 0 || (stagesEnabled && item.reminderDays > 1))) {
+        const log = previous.get(owner, item.id, today);
+        if (log) add({
+          ...item, name: String(log.subscription_name), startDate: String(log.previous_start_date), endDate: today,
+          amount: log.amount_cents === null ? item.amount : Number(log.amount_cents) / 100 / Math.max(1, Number(log.periods)),
+          currency: String(log.currency) as Subscription["currency"],
+          fxRateToCny: log.fx_rate_to_cny == null ? undefined : Number(log.fx_rate_to_cny),
+          ratePending: Boolean(log.previous_rate_pending),
+        }, 0, true);
+      }
+    }
+    return [...found.values()].sort((a, b) => a.days - b.days);
+  }
+
+  private upcomingBarkRenewals(owner: number, today: string) {
+    const row = this.db.prepare(
+      "SELECT COUNT(*) AS count,COUNT(cny_cents) AS priced,SUM(cny_cents) AS total_cents FROM (" +
+      "SELECT CASE WHEN COALESCE(NULLIF(currency,''),'CNY')='CNY' " +
+      "THEN COALESCE(original_amount_cents,amount_cents) WHEN COALESCE(rate_pending,0)=0 " +
+      "THEN CASE WHEN fx_rate_to_cny>0 AND original_amount_cents IS NOT NULL " +
+      "THEN ROUND(original_amount_cents*fx_rate_to_cny) ELSE amount_cents END END AS cny_cents " +
+      "FROM subscriptions WHERE user_id=? AND start_date<=? AND end_date BETWEEN ? AND ?)"
+    ).get(owner, today, today, shiftDate(today, 7));
+    const count = Number(row?.count ?? 0);
+    if (!count || Number(row?.priced) !== count) return undefined;
+    return { count, totalCents: Number(row?.total_cents) };
+  }
+
+  private previewItems(user: number) {
+    this.authorize(user);
+    const today = this.today(this.clock());
+    const candidates = this.candidates(user, today, today > this.rolloutDay()).slice(0, 100);
+    if (candidates.length) return { today, items: candidates as Reminder[], sample: false };
+    const items = this.subscriptions.list(user).items.sort((a, b) =>
+      Math.abs(remaining(a, today)) - Math.abs(remaining(b, today))).slice(0, 2)
+      .map((item, i) => ({ item: { ...item, endDate: shiftDate(today, i * 3) }, days: i * 3 }));
+    if (!items.length) items.push({
+      days: 0, item: {
+        id: "preview", name: "示例订阅", plan: "标准版", category: "其他服务", amount: 38, currency: "CNY",
+        cycle: "monthly", customDays: 30, startDate: today, endDate: today, reminderDays: 7, autoRenew: false,
+        note: "", color: "#3b82f6", version: 0, purchaseDate: today, fxRateToCny: 1, fxRateDate: today, fxRateSource: "manual",
+      },
+    });
+    return { today, items, sample: true };
+  }
+
+  preview(user: number): ReminderPreview {
+    const { today, items, sample } = this.previewItems(user);
+    return { sample, count: items.length, ...renderReminder(items, today, this.config.timeZone, this.config.publicOrigin, { sample, appTitle: this.config.appTitle }) };
+  }
+
+  sendTest(user: number): Promise<void> { return this.track(this.test(user, "email")); }
+  sendBarkTest(user: number): Promise<void> { return this.track(this.test(user, "bark")); }
+
+  private async test(user: number, channel: Channel): Promise<void> {
+    this.authorize(user);
+    const name = tables[channel].name;
+    const bark = channel === "bark" ? this.bark.delivery() : undefined;
+    if (channel === "email" ? !this.config.email.password : !bark)
+      throw new ApiError(503, name + "尚未配置。", channel === "email" ? "EMAIL_NOT_CONFIGURED" : "BARK_NOT_CONFIGURED");
+    const now = this.clock().getTime();
+    const table = tables[channel].tests;
+    transaction(this.db, () => {
+      const last = this.db.prepare("SELECT attempted_at FROM " + table + " WHERE user_id=?").get(user);
+      const wait = last ? Number(last.attempted_at) + testCooldown - now : 0;
+      if (wait > 0) throw new ApiError(429, "每分钟可发送一次测试" + name + "。",
+        channel === "email" ? "EMAIL_TEST_LIMIT" : "BARK_TEST_LIMIT", Math.ceil(wait / 1000));
+      this.db.prepare("INSERT INTO " + table + "(user_id,attempted_at,status) VALUES(?,?,'pending') " +
+        "ON CONFLICT(user_id) DO UPDATE SET attempted_at=excluded.attempted_at,status='pending',last_error=NULL").run(user, now);
+    });
+    try {
+      const { today, items, sample } = this.previewItems(user);
+      if (channel === "email") {
+        await this.sender.send(this.message(renderReminder(items, today, this.config.timeZone, this.config.publicOrigin, { test: true, sample, appTitle: this.config.appTitle })));
+      } else {
+        const upcoming = items.length === 1 ? this.upcomingBarkRenewals(user, today) : undefined;
+        await this.sendPush(barkReminder(items, true, upcoming), bark!, this.config.publicOrigin);
+      }
+    } catch (error) {
+      const safe = safeMailError(error);
+      this.db.prepare("UPDATE " + table + " SET status=?,last_error=? WHERE user_id=? AND attempted_at=?")
+        .run(safe.uncertain ? "uncertain" : "failed", safe.message, user, now);
+      throw new ApiError(502, safe.message, channel.toUpperCase() + (safe.uncertain ? "_UNCERTAIN" : "_SEND_FAILED"));
+    }
+    this.db.prepare("UPDATE " + table + " SET status='sent',last_error=NULL WHERE user_id=? AND attempted_at=?").run(user, now);
+  }
+
   sendDueReminders(now = this.clock()): Promise<number> { return this.track(this.sendDueInternal(now)); }
 
   private async sendDueInternal(now: Date): Promise<number> {
-    if (!this.config.email.enabled) return 0;
     const parts = new Intl.DateTimeFormat("en-GB", { timeZone: this.config.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
     const value = (name: string) => Number(parts.find(part => part.type === name)?.value ?? 0);
     if (value("hour") * 60 + value("minute") < this.config.email.reminderHour * 60 + this.config.email.reminderMinute) return 0;
     const owner = this.owner();
     if (!owner) return 0;
-    const today = dateInTimeZone(now, this.config.timeZone), token = randomUUID();
-    const candidates: Candidate[] = [];
-    for (const item of this.subscriptions.list(owner).items) {
-      const days = remaining(item, today);
-      if (item.startDate <= today && days >= 0 && days <= item.reminderDays) candidates.push({ key: `${item.id}:${item.endDate}`, item, days });
-      // Automatic renewal happens at midnight. Preserve same-day notifications for a zero-day lead.
-      if (item.autoRenew && item.reminderDays === 0) {
-        const log = this.db.prepare(`SELECT * FROM subscription_renewal_logs WHERE user_id=? AND subscription_id=? AND kind='automatic'
-          AND previous_end_date=? AND undone_at IS NULL ORDER BY created_at DESC LIMIT 1`).get(owner, item.id, today);
-        if (log) candidates.push({ key: `${item.id}:${today}`, days: 0, advanced: true, item: { ...item, name: String(log.subscription_name),
-          startDate: String(log.previous_start_date), endDate: today, amount: log.amount_cents === null ? item.amount : Number(log.amount_cents) / 100 / Number(log.periods), currency: String(log.currency) as Subscription["currency"] } });
-      }
-    }
+    const today = this.today(now);
+    const rolloutDay = this.rolloutDay();
+    const stagesEnabled = today > rolloutDay;
+    const candidates = this.candidates(owner, today, stagesEnabled);
+    const jobs: Promise<number>[] = [];
+    if (this.config.email.enabled) jobs.push(this.sendBatch({ channel: "email" }, owner, now, today, candidates));
+    jobs.push(this.sendBarkBatch(owner, now, today, rolloutDay, candidates));
+    const outcomes = await Promise.allSettled(jobs);
+    const failed = outcomes.find(result => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
+    return outcomes.reduce((total, result) => total + (result.status === "fulfilled" ? result.value : 0), 0);
+  }
+
+  private async sendBarkBatch(owner: number, now: Date, today: string, rolloutDay: string, candidates: Candidate[]) {
+    const settings = this.bark.delivery();
+    if (!settings?.enabled) return 0;
+    const legacy = this.db.prepare("SELECT 1 FROM bark_existing_periods WHERE user_id=? AND subscription_id=? AND end_date=?");
+    const eligible = candidates.filter(({ item, staged }) => staged || item.startDate > rolloutDay ||
+      remaining(item, rolloutDay) > item.reminderDays || !legacy.get(owner, item.id, item.endDate));
+    return this.sendBatch({ channel: "bark", settings }, owner, now, today, eligible);
+  }
+
+  private async sendBatch(batch: Batch, owner: number, now: Date, today: string, candidates: Candidate[]): Promise<number> {
+    const { channel } = batch;
+    const { deliveries } = tables[channel];
+    const token = randomUUID();
+    const timestamp = now.getTime();
     const pending = transaction(this.db, () => {
-      this.expireLeases(now.getTime());
-      let claimed = 0;
-      return candidates.filter(candidate => {
-        if (claimed >= 100) return false;
-        const result = this.db.prepare(`INSERT INTO email_notification_deliveries(user_id,notification_key,channel,subscription_id,end_date,reminder_days,status,attempts,created_at,updated_at,claim_token)
-          VALUES(?,?,'email',?,?,?,'pending',1,?,?,?) ON CONFLICT(user_id,notification_key,channel) DO UPDATE SET
-          status='pending',attempts=attempts+1,last_error=NULL,updated_at=excluded.updated_at,claim_token=excluded.claim_token,next_attempt_at=NULL
-          WHERE status='failed' AND attempts<5 AND next_attempt_at IS NOT NULL AND next_attempt_at<=excluded.updated_at`)
-          .run(owner, candidate.key, candidate.item.id, candidate.item.endDate, candidate.item.reminderDays, now.getTime(), now.getTime(), token);
-        if (Number(result.changes) !== 1) return false;
-        claimed++;
-        return true;
-      });
+      this.expireLeases(channel, timestamp);
+      const claimed: Candidate[] = [];
+      const sent = this.db.prepare("SELECT sent_at FROM " + deliveries + " WHERE user_id=? AND channel=? AND notification_key=? AND status='sent'");
+      const claim = this.db.prepare(
+        "INSERT INTO " + deliveries + "(user_id,notification_key,channel,subscription_id,end_date,reminder_days,status,attempts,created_at,updated_at,claim_token) " +
+        "VALUES(?,?,?,?,?,?,'pending',1,?,?,?) ON CONFLICT(user_id,notification_key,channel) DO UPDATE SET " +
+        "status='pending',attempts=attempts+1,last_error=NULL,updated_at=excluded.updated_at,claim_token=excluded.claim_token,next_attempt_at=NULL " +
+        "WHERE status='failed' AND attempts<5 AND next_attempt_at IS NOT NULL AND next_attempt_at<=excluded.updated_at"
+      );
+      for (const candidate of candidates) {
+        if (claimed.length >= 100) break;
+        const prior = candidate.staged ? sent.get(owner, channel, candidate.period) : undefined;
+        if (prior?.sent_at && this.today(new Date(Number(prior.sent_at))) === today) continue;
+        const result = claim.run(owner, candidate.key, channel, candidate.item.id, candidate.item.endDate, candidate.item.reminderDays, timestamp, timestamp, token);
+        if (Number(result.changes) === 1) claimed.push(candidate);
+      }
+      return claimed;
     });
     if (!pending.length) return 0;
-    try { await this.sender.send(this.message(`Gx404 会员提醒：${pending.length} 项订阅待关注`, this.body(pending, today))); }
-    catch (error) {
+    try {
+      if (channel === "email") await this.sender.send(this.message(renderReminder(pending, today, this.config.timeZone, this.config.publicOrigin, { appTitle: this.config.appTitle })));
+      else {
+        const upcoming = pending.length === 1 ? this.upcomingBarkRenewals(owner, today) : undefined;
+        await this.sendPush(barkReminder(pending, false, upcoming), batch.settings, this.config.publicOrigin);
+      }
+    } catch (error) {
       const safe = safeMailError(error);
       transaction(this.db, () => {
         for (const candidate of pending) {
-          const row = this.db.prepare("SELECT attempts FROM email_notification_deliveries WHERE user_id=? AND notification_key=? AND claim_token=?").get(owner, candidate.key, token);
+          const row = this.db.prepare("SELECT attempts FROM " + deliveries + " WHERE user_id=? AND notification_key=? AND claim_token=?")
+            .get(owner, candidate.key, token);
           const delay = retryMinutes[Number(row?.attempts) - 1];
-          const next = safe.retryable && delay ? now.getTime() + delay * 60_000 : null;
-          this.db.prepare("UPDATE email_notification_deliveries SET status=?,last_error=?,next_attempt_at=? WHERE user_id=? AND notification_key=? AND claim_token=?")
+          const next = safe.retryable && delay ? timestamp + delay * 60_000 : null;
+          this.db.prepare("UPDATE " + deliveries + " SET status=?,last_error=?,next_attempt_at=? WHERE user_id=? AND notification_key=? AND claim_token=?")
             .run(safe.uncertain ? "uncertain" : "failed", safe.message, next, owner, candidate.key, token);
         }
       });
       throw new Error(safe.message);
     }
-    // Keep post-acceptance database failures out of the SMTP retry path. Stale claims become uncertain.
     transaction(this.db, () => {
-      for (const candidate of pending) this.db.prepare("UPDATE email_notification_deliveries SET status='sent',sent_at=?,last_error=NULL,next_attempt_at=NULL WHERE user_id=? AND notification_key=? AND claim_token=?")
-        .run(now.getTime(), owner, candidate.key, token);
+      for (const candidate of pending) this.db.prepare(
+        "UPDATE " + deliveries + " SET status='sent',sent_at=?,last_error=NULL,next_attempt_at=NULL WHERE user_id=? AND notification_key=? AND claim_token=?"
+      ).run(timestamp, owner, candidate.key, token);
     });
     return pending.length;
   }
 
-  private message(subject: string, text: string): MailMessage {
-    return { from: this.config.email.from, to: this.config.email.to, subject, text };
-  }
-
-  private body(items: Candidate[], today: string): string {
-    return ["Gx404 会员到期提醒", `检查日期：${today}（${this.config.timeZone}）`, "",
-      ...items.sort((a, b) => a.days - b.days).flatMap(({ item, days, advanced }) => [
-        `• ${item.name}${item.plan ? `（${item.plan}）` : ""}`,
-        `  ${advanced ? "原账期今日结束，看板已自动进入下一期" : `到期：${item.endDate}（${days === 0 ? "今天" : `${days} 天后`}）`}`,
-        `  金额：${money(item.amount, item.currency)} · ${item.autoRenew ? "自动续费" : "手动续费"}`, "",
-      ]), "本邮件只作提醒，不代表平台已扣款。", `看板：${this.config.publicOrigin}`].join("\n");
+  private message(content: ReminderContent): MailMessage {
+    return { from: this.config.email.from, to: this.config.email.to, ...content };
   }
 }

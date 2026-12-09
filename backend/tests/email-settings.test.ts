@@ -17,8 +17,8 @@ import { createApp } from "../src/app.ts";
 import type { EmailSettingsView } from "../../shared/notifications.ts";
 
 const secret="smtp-only-secret-123";
-const saved={EMAIL_NOTIFICATIONS:"false",SMTP_HOST:"smtp.qq.com",SMTP_PORT:"465",SMTP_SECURE:"true",SMTP_USER:"owner@qq.com",SMTP_PASSWORD:secret,
-  EMAIL_FROM:"owner@qq.com",EMAIL_TO:"owner@qq.com",EMAIL_REMINDER_HOUR:"9",EMAIL_REMINDER_MINUTE:"0"};
+const saved={EMAIL_NOTIFICATIONS:"false",SMTP_HOST:"smtp.qq.com",SMTP_PORT:"465",SMTP_SECURE:"true",SMTP_USER:"user@example.com",SMTP_PASSWORD:secret,
+  EMAIL_FROM:"user@example.com",EMAIL_TO:"user@example.com",EMAIL_REMINDER_HOUR:"9",EMAIL_REMINDER_MINUTE:"0"};
 function fixture(overrides: NodeJS.ProcessEnv={}) {
   const folder=mkdtempSync(join(tmpdir(),"vip-email-ui-")),file=join(folder,"email-settings.json");
   writeFileSync(file,JSON.stringify(saved),{mode:0o600});
@@ -53,8 +53,8 @@ test("首次网页配置可新建私有文件，不启用邮件时也可先保�
   const settings=new EmailSettingsService(f.db,config),before=settings.get(1);
   assert.equal(before.enabled,false);assert.equal(before.passwordConfigured,false);assert.equal(before.username,"");
   assert.throws(()=>settings.save(1,input(before,{enabled:true})),{status:400,code:"EMAIL_PASSWORD_REQUIRED"});
-  const after=settings.save(1,input(before,{username:"new@qq.com",password:"new-smtp-secret"}));
-  assert.equal(after.enabled,false);assert.equal(after.from,"new@qq.com");assert.equal(after.to,"new@qq.com");
+  const after=settings.save(1,input(before,{username:"admin@example.com",password:"new-smtp-secret"}));
+  assert.equal(after.enabled,false);assert.equal(after.from,"admin@example.com");assert.equal(after.to,"admin@example.com");
   assert.equal(readConfig({EMAIL_CONFIG_FILE:file}).email.password,"new-smtp-secret");
 });
 
@@ -77,7 +77,7 @@ test("邮件设置拒绝非主管理员、非法内容、并发磁盘变化，�
   const f=fixture();t.after(f.close);
   assert.throws(()=>f.settings.get(2),{status:403});
   assert.throws(()=>f.settings.save(2,input(f.settings.get(1))),{status:403});
-  for(const changes of [{to:"owner@qq.com\r\nBcc:bad@example.com"},{port:0},{reminderHour:24},{host:"host/path"},{password:secret.repeat(100)}]) {
+  for(const changes of [{to:"user@example.com\r\nBcc:bad@example.com"},{port:0},{reminderHour:24},{host:"host/path"},{password:secret.repeat(100)}]) {
     assert.throws(()=>f.settings.save(1,input(f.settings.get(1),changes)),error=>error instanceof Error&&!error.message.includes(secret));
   }
   const view=f.settings.get(1);
@@ -108,7 +108,7 @@ test("已有 SMTP 发送使用旧连接快照，保存后后续发送使用新�
   const after=f.settings.save(1,input(f.settings.get(1),{username:"second@example.com",from:"second@example.com",to:"second@example.com",password:"new-smtp-secret"}));
   assert.equal(transports.length,1);assert.equal(after.username,"second@example.com");
   finish();await pending;
-  assert.deepEqual(transports[0],{user:"owner@qq.com",password:secret,to:"owner@qq.com"});
+  assert.deepEqual(transports[0],{user:"user@example.com",password:secret,to:"user@example.com"});
   const second=new EmailNotificationService(f.db,f.config,mailer,()=>new Date("2026-10-21T04:01:01Z"));
   await second.sendTest(1);
   assert.deepEqual(transports[1],{user:"second@example.com",password:"new-smtp-secret",to:"second@example.com"});

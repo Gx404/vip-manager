@@ -1,13 +1,16 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isIP } from "node:net";
+import { resolveAppTitle, resolveTimeZone } from "../../shared/display-settings.ts";
+import { DEFAULT_BARK_SERVER_URL } from "../../shared/notifications.ts";
 import { assertPasswordLength } from "./password-policy.ts";
 import { emailEnvironment, emailSettingNames } from "./email-settings.ts";
 
 export type Config = {
   host: string; port: number; databasePath: string; publicOrigin: string;
   cookieSecure: boolean; trustProxy: boolean; trustedProxyRanges: string[]; timeZone: string; publicDashboard: boolean;
-  adminUsername: string; adminPassword?: string; sessionSeconds: number; email: EmailConfig;
+  appTitle?: string; barkDefaultServerUrl?: string;
+  adminUsername: string; adminPassword?: string; adminBootstrapFile?: string; sessionSeconds: number; email: EmailConfig;
   emailSettings?: { file?: string; overrides: Record<string, string> };
 };
 
@@ -16,6 +19,20 @@ export type EmailConfig = {
   username: string; password?: string; from: string; to: string;
   reminderHour: number; reminderMinute: number;
 };
+
+/** Normalize a Bark base URL and reject credentials, non-TLS targets, and redirects in the URL itself. */
+export function barkServerUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("Bark 服务器需要有效的 HTTPS 地址。");
+  }
+  if (value.length > 2048 || url.protocol !== "https:" || url.username || url.password || /[?#]/.test(value)) {
+    throw new Error("Bark 服务器需要不含凭据、查询参数或片段的 HTTPS 地址。");
+  }
+  return url.origin + url.pathname.replace(/\/+$/, "");
+}
 
 /** Parse server-only configuration; throws before opening a port if unsafe or invalid. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -35,8 +52,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!["true", "false"].includes(value)) throw new Error(name + " 必须是 true 或 false。");
     return value === "true";
   };
-  const timeZone = env.APP_TIMEZONE ?? "Asia/Shanghai";
-  new Intl.DateTimeFormat("en-CA", { timeZone }).format();
+  const timeZone = resolveTimeZone(env.TZ || env.APP_TIMEZONE);
+  const appTitle = resolveAppTitle(env.APP_TITLE);
+  const barkDefaultServerUrl = barkServerUrl(env.BARK_DEFAULT_SERVER_URL?.trim() || DEFAULT_BARK_SERVER_URL);
   const adminUsername = env.ADMIN_USERNAME ?? "admin";
   if (!/^[a-zA-Z0-9_.-]{3,60}$/.test(adminUsername)) throw new Error("管理员账号应为 3–60 位字母、数字或 _.-。");
   if (env.ADMIN_PASSWORD) assertPasswordLength(env.ADMIN_PASSWORD, "初始管理员密码");
@@ -67,8 +85,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     return !family || extra !== undefined || (mask !== undefined && (!/^\d+$/.test(mask) || Number(mask) < 1 || Number(mask) > (family === 4 ? 32 : 128)));
   })) throw new Error("TRUSTED_PROXY_RANGES 必须是可信代理 IP/CIDR 或 loopback、linklocal、uniquelocal；不允许信任所有公网地址。");
   return {
-    host: env.HOST ?? "127.0.0.1", port, publicOrigin, timeZone, adminUsername,
+    host: env.HOST ?? "127.0.0.1", port, publicOrigin, timeZone, appTitle, barkDefaultServerUrl, adminUsername,
     adminPassword: env.ADMIN_PASSWORD,
+    adminBootstrapFile: env.ADMIN_BOOTSTRAP_FILE ? resolve(env.ADMIN_BOOTSTRAP_FILE) : undefined,
     databasePath: env.DATABASE_PATH ? resolve(env.DATABASE_PATH) : fileURLToPath(new URL("../../data/memberships.sqlite", import.meta.url)),
     cookieSecure: boolean("COOKIE_SECURE", true), trustProxy: boolean("TRUST_PROXY", false), trustedProxyRanges,
     publicDashboard: boolean("PUBLIC_DASHBOARD", false),

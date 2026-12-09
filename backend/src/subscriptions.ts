@@ -199,6 +199,8 @@ export class SubscriptionService {
           this.db.prepare("DELETE FROM subscription_billing_facts WHERE user_id=? AND subscription_id=?").run(owner,item.id);
         }
         this.db.prepare("DELETE FROM email_notification_deliveries WHERE user_id=? AND subscription_id=?").run(owner,item.id);
+        this.db.prepare("DELETE FROM bark_notification_deliveries WHERE user_id=? AND subscription_id=?").run(owner,item.id);
+        this.db.prepare("DELETE FROM bark_existing_periods WHERE user_id=? AND subscription_id=?").run(owner,item.id);
         this.db.prepare("DELETE FROM automatic_renewal_events WHERE user_id=? AND subscription_id=?").run(owner,item.id);
         this.db.prepare("DELETE FROM subscriptions WHERE user_id=? AND id=? AND version=?").run(owner,item.id,item.version);
         return { id: item.id };

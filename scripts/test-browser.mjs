@@ -26,7 +26,7 @@ try {
   const service=new SubscriptionService(db,config.timeZone), today=dateKey();
   const names=["ChatGPT Plus","百度网盘","淘宝88VIP","哔哩哔哩大会员","iCloud+","自定义测试"];
   for (const [index,name] of names.entries()) service.execute(1,{action:"create",item:{id:randomUUID(),name,plan:"测试套餐",category:["AI 工具","云盘存储","购物会员","影音娱乐","云盘存储","其他服务"][index],amount:20+index,cycle:"monthly",customDays:30,startDate:shiftDate(today,-20),endDate:shiftDate(today,2+index),reminderDays:7,autoRenew:index===4,note:"isolated browser fixture",color:"#269979",version:0,...(index===0?{currency:"USD",purchaseDate:"2024-05-05",fxRateToCny:7.2352,fxRateDate:"2024-05-03",fxRateSource:"frankfurter"}:{})}});
-  const emailConfig={ ...config,email:{ ...config.email,username:'owner@qq.com',password:'browser-test-only',from:'owner@qq.com',to:'owner@qq.com' } };
+  const emailConfig={ ...config,email:{ ...config.email,username:'user@example.com',password:'browser-test-only',from:'user@example.com',to:'user@example.com' } };
   let emailCount=0;
   const notifications=new EmailNotificationService(db,emailConfig,{send:async()=>{emailCount++;}});
   const api=createApp(db,config,notifications,new ExchangeRates(async input=>{const url=new URL(String(input));return Response.json({date:url.searchParams.get("date"),base:url.pathname.split("/").at(-2).toUpperCase(),quote:"CNY",rate:7.2352});})), web=express();

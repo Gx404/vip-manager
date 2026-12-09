@@ -1,3 +1,4 @@
+import { appTimeZone } from "@/lib/app-settings";
 import { useState, type ReactNode } from "react";
 import { currencyCatalog, type CurrencyCode } from "../../../shared/currency.ts";
 import type { RenewalPaymentInput } from "../../../shared/payments.ts";
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** One real payment, one service period, one save. */
-export function RenewalPaymentFields({today=dateInTimeZone(new Date(),"Asia/Shanghai"),initial,startDate,endDate,periodLabel="对应有效期",submitLabel,hint,periodOptions,onPaidOnChange,onSave,onCancel,onBusyChange}: Props) {
+export function RenewalPaymentFields({today=dateInTimeZone(new Date(),appTimeZone),initial,startDate,endDate,periodLabel="对应有效期",submitLabel,hint,periodOptions,onPaidOnChange,onSave,onCancel,onBusyChange}: Props) {
   const [amount,setAmount] = useState(String(initial.amount));
   const [currency,setCurrency] = useState<CurrencyCode>(initial.currency);
   const [paidOn,setPaidOn] = useState(initial.paidOn);

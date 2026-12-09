@@ -14,7 +14,11 @@
 | GET | /api/notifications/status | 主管理员查看启用状态、脱敏邮箱、时区/时间、测试冷却和最近 5 条结果；不返回授权码 |
 | GET | /api/notifications/settings | 仅主管理员读取可编辑邮件设置、授权码是否已设置、revision 和环境变量锁定字段；不返回授权码 |
 | POST | /api/notifications/settings | `{ revision, settings }`；原子保存邮件配置并即时应用，不发邮件；版本冲突或环境覆盖返回 409 |
-| POST | /api/notifications/test | 空 JSON `{}`；只向配置地址发送，返回 `accepted:true` 表示 SMTP 接受；限流每分钟一次（429 + Retry-After），未配置 503，失败或结果不明 502 |
+| POST | /api/notifications/test | 空 JSON `{}`；SMTP 测试。每分钟一次（429 + Retry-After） |
+| GET | /api/notifications/preview | 主管理员读取邮件标题、HTML、纯文本与示例标记 |
+| GET | /api/notifications/bark | 主管理员读取 Bark 设置、配置标记、冷却时间和最近发送记录 |
+| POST | /api/notifications/bark | 保存 `enabled`、`serverUrl`、`iconUrl`、`group`，可选 `deviceKey`。更换服务器时须重新填写已有 Key |
+| POST | /api/notifications/bark/test | 空 JSON `{}`；向已保存的服务器发送测试通知。冷却与 Email 分开 |
 | GET | /api/subscriptions | 返回 items、initialized |
 | POST | /api/subscriptions | 以下 action 操作 |
 | GET | /api/payments | 当前用户有效的续费与付款记录，返回 logs，以及报表/有效期计算用 billingFacts；已撤销和作废记录不再返回 |

@@ -44,11 +44,11 @@ export function startNotificationScheduler(service: { sendDueReminders: (now?: D
       const sent = await service.sendDueReminders(now());
       if (sent > 0) {
         if (options.onSent) options.onSent(sent);
-        else console.log("Email membership reminders sent:", sent);
+        else console.log("Membership reminder items accepted:", sent);
       }
     } catch (error) {
       if (options.onError) options.onError(error);
-      else console.error("邮件提醒检查失败，下次将重试：", error instanceof Error ? error.message : "UnknownError");
+      else console.error("提醒任务检查失败：", error instanceof Error ? error.message : "UnknownError");
     } finally { running = false; }
   };
   const tick = () => { if (!running && !stopped) current = run(); };

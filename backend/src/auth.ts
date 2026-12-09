@@ -1,4 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Config } from "./config.ts";
 import { ApiError } from "./errors.ts";
@@ -32,13 +34,34 @@ export function isLoopbackIp(ip: string): boolean { return ip === "::1" || /^127
 /** A username cannot lock every other account sharing its client/proxy address. */
 export function loginAttemptKey(ip: string, username: string): string { return digestToken(`${normalizeClientIp(ip)}:${username}`); }
 
+function generatedPassword(filename: string): string {
+  mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
+  try {
+    writeFileSync(filename, randomBytes(24).toString("base64url") + "\n", { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw new Error("无法写入初始密码文件。");
+  }
+  const info = lstatSync(filename);
+  if (!info.isFile() || info.size !== 33 || (process.platform !== "win32" && (info.mode & 0o077))) {
+    throw new Error("初始密码文件格式或权限无效。");
+  }
+  const password = readFileSync(filename, "utf8").trimEnd();
+  if (!/^[A-Za-z0-9_-]{32}$/.test(password)) throw new Error("初始密码文件格式无效。");
+  return password;
+}
+
 /** Bootstrap a single owner only on an empty database; environment changes never reset passwords. */
 export async function bootstrapAdmin(db: DatabaseSync, config: Config): Promise<void> {
   if (db.prepare("SELECT id FROM users LIMIT 1").get()) return;
-  if (!config.adminPassword) throw new Error(`首次启动必须配置 ADMIN_PASSWORD（至少 ${PASSWORD_MIN_LENGTH} 个字符）。`);
-  assertPasswordLength(config.adminPassword, "初始管理员密码");
-  const hash = await hashPassword(config.adminPassword);
-  db.prepare("INSERT INTO users (username,password_hash,created_at) VALUES (?,?,?)").run(config.adminUsername, hash, Date.now());
+  const password = config.adminPassword || (config.adminBootstrapFile && generatedPassword(config.adminBootstrapFile));
+  if (!password) throw new Error(`首次启动必须配置 ADMIN_PASSWORD（至少 ${PASSWORD_MIN_LENGTH} 个字符）。`);
+  assertPasswordLength(password, "初始管理员密码");
+  const hash = await hashPassword(password);
+  transaction(db, () => {
+    if (!db.prepare("SELECT id FROM users LIMIT 1").get()) {
+      db.prepare("INSERT INTO users (username,password_hash,created_at) VALUES (?,?,?)").run(config.adminUsername, hash, Date.now());
+    }
+  });
 }
 
 /** Persistent composite login limits with bounded password work and short loopback recovery. */

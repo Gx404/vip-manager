@@ -108,7 +108,7 @@ test("migration 009 removes legacy voids and undos while protecting other active
   db.exec("DROP TABLE subscription_billing_facts; PRAGMA user_version=8");db.close();
   migrated=openDatabase(filename);
   const saved=new RenewalHistory(migrated),subscriptions=new SubscriptionService(migrated,"Asia/Shanghai");
-  assert.equal(migrated.prepare("PRAGMA user_version").get()!.user_version,9);
+  assert.equal(migrated.prepare("PRAGMA user_version").get()!.user_version,10);
   assert.deepEqual(saved.list(1).logs,[]);assert.equal(saved.list(2).total,1);
   assert.equal(saved.facts(1).length,2);assert.deepEqual(saved.facts(2),[]);
   assert.equal(subscriptions.list(1).items.find(record=>record.id===item.id)!.coverageStartDate,coverage);

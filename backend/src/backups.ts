@@ -1,3 +1,4 @@
+import { DEFAULT_TIME_ZONE } from "../../shared/display-settings.ts";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -68,7 +69,7 @@ export class BackupService {
   private clock: () => Date;
   constructor(db: DatabaseSync, options: {timeZone?: string; clock?: () => Date} = {}) {
     this.db = db;
-    this.timeZone = options.timeZone ?? process.env.APP_TIMEZONE ?? "Asia/Shanghai";
+    this.timeZone = options.timeZone ?? process.env.APP_TIMEZONE ?? DEFAULT_TIME_ZONE;
     this.clock = options.clock ?? (() => new Date());
   }
 

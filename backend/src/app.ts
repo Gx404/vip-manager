@@ -25,7 +25,10 @@ function tokenFromCookie(value: string | undefined): string {
 const loginSchema = z.object({ username: z.string().min(1).max(60), password: z.string().min(1).max(PASSWORD_MAX_LENGTH) }).strict();
 
 /** Build the independent HTTP API. Caller owns server lifecycle and database cleanup. */
-export function createApp(db: DatabaseSync, config: Config, notifications?: Pick<EmailNotificationService, "status" | "sendTest">, exchangeRates = new ExchangeRates()) {
+type Notifications = Pick<EmailNotificationService, "status" | "sendTest"> &
+  Partial<Pick<EmailNotificationService, "preview" | "barkStatus" | "saveBark" | "sendBarkTest">>;
+
+export function createApp(db: DatabaseSync, config: Config, notifications?: Notifications, exchangeRates = new ExchangeRates()) {
   const app = express();
   const auth = new AuthService(db, config);
   const subscriptions = new SubscriptionService(db, config.timeZone, () => new Date(), exchangeRates);
@@ -123,6 +126,24 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Pick
   app.get("/api/notifications/settings", (_req,res) => res.json(emailSettings.get(res.locals.user.id)));
   app.post("/api/notifications/settings", (req,res) => res.json(emailSettings.save(res.locals.user.id,req.body)));
   app.get("/api/notifications/status", (_req,res) => res.json(notifications?.status(res.locals.user.id) ?? { enabled:false, configured:false, recipient:"未配置", timeZone:config.timeZone, reminderHour:9, reminderMinute:0, testAvailableAt:0, recent:[] }));
+  app.get("/api/notifications/preview", (_req,res) => {
+    if (!notifications?.preview) throw new ApiError(503,"邮件预览暂不可用。","PREVIEW_UNAVAILABLE");
+    res.json(notifications.preview(res.locals.user.id));
+  });
+  app.get("/api/notifications/bark", (_req,res) => {
+    if (!notifications?.barkStatus) throw new ApiError(503,"Bark 服务暂不可用。","BARK_UNAVAILABLE");
+    res.json(notifications.barkStatus(res.locals.user.id));
+  });
+  app.post("/api/notifications/bark", (req,res) => {
+    if (!notifications?.saveBark) throw new ApiError(503,"Bark 服务暂不可用。","BARK_UNAVAILABLE");
+    res.json(notifications.saveBark(res.locals.user.id,req.body));
+  });
+  app.post("/api/notifications/bark/test", async (req,res) => {
+    z.object({}).strict().parse(req.body);
+    if (!notifications?.sendBarkTest) throw new ApiError(503,"Bark 服务暂不可用。","BARK_UNAVAILABLE");
+    await notifications.sendBarkTest(res.locals.user.id);
+    res.json({ accepted:true });
+  });
   app.post("/api/notifications/test", async (req,res) => {
     z.object({}).strict().parse(req.body);
     if (!notifications) throw new ApiError(503,"邮件提醒尚未配置，请先设置 QQ 邮箱 SMTP。","EMAIL_NOT_CONFIGURED");

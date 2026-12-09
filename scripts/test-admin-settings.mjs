@@ -1,4 +1,4 @@
-/** Browser regression for deletion and email settings. All data and mail are disposable fixtures. */
+/** Browser regression for deletion and both notification channels. All sends use disposable fixtures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -21,14 +21,15 @@ const temporary = await mkdtemp(join(tmpdir(), "vip-admin-settings-"));
 const filename = join(temporary, "email-settings.json");
 const output = fileURLToPath(new URL("../outputs/admin-settings-tests/", import.meta.url));
 const config = readConfig({ PUBLIC_ORIGIN: "http://127.0.0.1", COOKIE_SECURE: "false", PUBLIC_DASHBOARD: "true",
-  ADMIN_USERNAME: "admin-settings-test", ADMIN_PASSWORD: randomUUID(), EMAIL_CONFIG_FILE: filename, APP_TIMEZONE: "Asia/Shanghai" });
-const db = openDatabase(":memory:"), errors = [], blocked = [], sent = [], layouts = [];
+  ADMIN_USERNAME: "admin-settings-test", ADMIN_PASSWORD: randomUUID(), EMAIL_CONFIG_FILE: filename, TZ: "Asia/Taipei" });
+const db = openDatabase(":memory:"), errors = [], blocked = [], sent = [], pushes = [], layouts = [];
 const authorizationCode = "abcdefghijklmnop", replacementCode = "ponmlkjihgfedcba";
 const today = dateInTimeZone(new Date(), config.timeZone);
 let now = Date.now() - 60_000;
 const service = new SubscriptionService(db, config.timeZone, () => new Date(now));
 const history = new RenewalHistory(db);
-const notifications = new EmailNotificationService(db, config, { send: async message => { sent.push(message); } });
+const notifications = new EmailNotificationService(db, config, { send: async message => { sent.push(message); } }, undefined,
+  async (_message, { serverUrl, group, iconUrl }) => { pushes.push({ serverUrl, group, iconUrl }); });
 let server, browser, page;
 
 function item(name) {
@@ -144,14 +145,14 @@ try {
   await reminderButton().click();
   await openSettings();
   let form = settingsForm();
-  await form.getByLabel("发件邮箱", { exact: true }).fill("fixture@qq.com");
-  await form.getByLabel("收件邮箱", { exact: true }).fill("recipient@qq.com");
+  await form.getByLabel("发件邮箱", { exact: true }).fill("user@example.com");
+  await form.getByLabel("收件邮箱", { exact: true }).fill("admin@example.com");
   await form.getByLabel("SMTP 授权码", { exact: true }).fill(authorizationCode);
   await form.getByLabel("自动到期提醒", { exact: true }).check();
   await form.getByLabel("每天提醒时间", { exact: true }).fill("08:25");
   await saveSettings();
   assert.equal(config.email.enabled, true);
-  assert.equal(config.email.to, "recipient@qq.com");
+  assert.equal(config.email.to, "admin@example.com");
   assert.equal(config.email.password, authorizationCode);
   assert.equal(config.email.reminderHour, 8);
   assert.equal(config.email.reminderMinute, 25);
@@ -215,17 +216,70 @@ try {
   await page.getByRole("button", { name: "发送测试邮件", exact: true }).click();
   await page.getByText("测试邮件已提交", { exact: true }).waitFor();
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].to, "recipient@qq.com");
-  assert.equal(sent[0].from, "fixture@qq.com");
+  assert.equal(sent[0].to, "admin@example.com");
+  assert.equal(sent[0].from, "user@example.com");
   assert.equal(notifications.status(1).recent[0].kind, "test");
   assert.equal(notifications.status(1).recent[0].status, "sent");
   assert.equal(await page.evaluate(codes => Object.values(localStorage).some(value => codes.some(code => value.includes(code))), [authorizationCode, replacementCode]), false);
+  await page.getByRole("button", { name: "预览邮件模板", exact: true }).click();
+  const preview = page.getByRole("region", { name: "邮件模板预览" });
+  await preview.frameLocator("iframe").getByRole("heading", { name: "续费提醒", exact: true }).waitFor();
+  assert.equal(await preview.locator("iframe").getAttribute("sandbox"), "");
+  await preview.getByRole("button", { name: "纯文本", exact: true }).click();
+  assert.match(await preview.locator("pre").innerText(), /续费提醒/);
+  assert.equal(await preview.locator("iframe").count(), 0);
+
+  const emailTab = page.getByRole("tab", { name: /Email \(SMTP\)/ });
+  const barkTab = page.getByRole("tab", { name: /Bark/ });
+  await emailTab.getByText("已启用", { exact: true }).waitFor();
+  await barkTab.getByText("未启用", { exact: true }).waitFor();
+  await barkTab.click();
+  assert.equal(await page.getByRole("region", { name: "邮件提醒", exact: true }).count(), 0);
+  const barkForm = page.getByRole("form", { name: "Bark 设置" });
+  const testKey = randomUUID();
+  assert.equal(await barkForm.getByLabel("Bark 服务器 URL").inputValue(), "https://api.day.app");
+  await barkForm.getByLabel("Bark 服务器 URL").fill("https://bark.example.com");
+  await barkForm.getByLabel("Device Key").fill(testKey);
+  await barkForm.getByLabel("图标 URL（选填）").fill("https://bark.example.com/icon.png");
+  await barkForm.getByLabel("分组（选填）").fill("示例账期");
+  await barkForm.getByLabel("启用 Bark 到期提醒").check();
+  await barkForm.getByRole("button", { name: "保存 Bark 设置" }).click();
+  await barkTab.getByText("已启用", { exact: true }).waitFor();
+  await emailTab.getByText("已启用", { exact: true }).waitFor();
+  assert.equal(await barkForm.getByLabel(/Device Key/).inputValue(), "");
+  assert.equal(pushes.length, 0, "saving Bark settings must not send");
+  await barkForm.getByRole("button", { name: "发送测试 Bark" }).click();
+  await page.getByText("测试 Bark 已提交", { exact: true }).waitFor();
+  assert.deepEqual(pushes, [{ serverUrl: "https://bark.example.com", group: "示例账期", iconUrl: "https://bark.example.com/icon.png" }]);
+  assert.equal(sent.length, 1);
+
+  for (const appearance of ["dark", "light"]) {
+    await page.evaluate(appearance => { document.documentElement.dataset.appearance = appearance; }, appearance);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const fits = await barkForm.evaluate(element => element.scrollWidth <= element.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth);
+      assert.ok(fits, "Bark form fits " + appearance + " at " + width + "px");
+      await page.screenshot({ path: join(output, "bark-" + appearance + "-" + width + ".png") });
+    }
+  }
+  await emailTab.click();
+  assert.equal(await barkForm.count(), 0);
+  await openSettings();
+  await settingsForm().getByLabel("自动到期提醒", { exact: true }).uncheck();
+  await saveSettings();
+  await emailTab.getByText("未启用", { exact: true }).waitFor();
+  await barkTab.getByText("已启用", { exact: true }).waitFor();
+  const barkView = await context.request.get(config.publicOrigin + "/api/notifications/bark");
+  const barkText = await barkView.text();
+  assert.equal(barkText.includes(testKey), false);
+  assert.equal(Object.hasOwn(JSON.parse(barkText), "deviceKey"), false);
   assert.deepEqual(errors, []);
-  const result = { result: "PASS", scope: "isolated localhost / in-memory database / temporary private email file / fake mail sender",
+  const result = { result: "PASS", scope: "isolated localhost / in-memory database / private temporary settings / fake notification transports",
     checks: ["undo removes the renewal row", "payment cancel/failure preserve data", "payment deletion retains coverage",
       "deleting page 2 clamps to 30 remaining rows", "settings save hot-applies without sending mail", "saved password is never returned or prefilled",
       "blank password preserves saved credentials", "failed settings save clears the input and permits retry", "saving prevents modal dismissal",
-      "only explicit test-mail click calls the fake sender"], layouts, errors, externalOriginsBlocked: [...new Set(blocked)] };
+      "test email and Bark use separate fake transports", "HTML and plain-text previews", "both channels enable and disable independently", "Bark credentials are withheld and narrow layouts fit"], layouts, errors, externalOriginsBlocked: [...new Set(blocked)] };
   await writeFile(join(output, "results.json"), JSON.stringify(result, null, 2) + "\n");
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
