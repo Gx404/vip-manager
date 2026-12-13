@@ -1,47 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="blue" x2="94%" y2="100%">
-      <stop stop-color="#307bff"/>
-      <stop offset=".48" stop-color="#2453b4"/>
-      <stop offset="1" stop-color="#192b6c"/>
-    </linearGradient>
-    <linearGradient id="center" x2="0" y2="1">
-      <stop offset=".28" stop-color="#fff"/>
-      <stop offset="1" stop-color="#dce4f5"/>
-    </linearGradient>
-    <linearGradient id="wing" x1=".3" y1=".16" x2=".68" y2="1">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#d2dcef"/>
-    </linearGradient>
-    <linearGradient id="fold" x2=".18" y2="1">
-      <stop stop-color="#fcfdff"/>
-      <stop offset="1" stop-color="#dce3f3"/>
-    </linearGradient>
-    <linearGradient id="base" x2="0" y2="1">
-      <stop stop-color="#d9e2f5"/>
-      <stop offset="1" stop-color="#c7d2eb"/>
-    </linearGradient>
-    <g id="left">
-      <path d="M233 345 395 487 305 634Z" fill="url(#wing)"/>
-      <path d="M305 634 395 487 563 634Z" fill="url(#fold)"/>
-      <path d="M233 345 395 487 512 590 395 492 309 631 305 634 391 488Z" fill="#fff" opacity=".55"/>
-    </g>
-    <style>
-      .small { display: none }
-      @media (max-width: 24px) {
-        .full { display: none }
-        .small { display: inline }
-      }
-    </style>
-  </defs>
-  <rect width="1024" height="1024" rx="210" fill="url(#blue)"/>
-  <g class="full">
-    <path d="M233 354 395 496 512 302 629 496 791 354 719 646H305ZM305 669H719V741H305Z" fill="#0d2464" opacity=".32"/>
-    <path d="M233 345 395 487 512 293 629 487 791 345 719 635H305Z" fill="url(#center)"/>
-    <use href="#left"/>
-    <use href="#left" transform="translate(1024) scale(-1 1)"/>
-    <path d="M237 351 395 489 512 297 629 489 787 351 718 634H306Z" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="4"/>
-    <path d="M306 662H718V728H306Z" fill="url(#base)" stroke="#eaf1ff" stroke-width="4"/>
-  </g>
-  <path class="small" fill="#fff" d="M192 288 390 448 512 224 634 448 832 288 768 640H256ZM256 704H768V800H256Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>rect,path{stroke:#111}@media(prefers-color-scheme:dark){rect,path{stroke:#fff}}</style>
+  <rect x="7" y="13" width="50" height="38" rx="8" fill="none" stroke-width="5"/>
+  <path d="M9 25h46" fill="none" stroke-width="5"/>
+  <path d="M17 40h13" fill="none" stroke-width="5" stroke-linecap="round"/>
 </svg>
