@@ -22,6 +22,9 @@ export async function apiRequest<T>(path: string, body?: unknown): Promise<T> {
     throw new ApiError("暂时连接不上后端，请检查服务是否运行；如刚刚提交过，请先刷新确认再重试。",0,"NETWORK_ERROR");
   }
   const result = await response.json().catch(() => null);
+  if (response.status === 401 && !["/dashboard", "/payments", "/auth/login"].includes(path)) {
+    window.dispatchEvent(new Event("membership-expired"));
+  }
   if (!result) throw new ApiError("后端返回了无效内容，请检查 /api 反向代理。",response.status,"INVALID_RESPONSE");
   if (!response.ok) throw new ApiError(result.error || "请求失败，请重试。",response.status,result.code || "REQUEST_FAILED");
   return result as T;

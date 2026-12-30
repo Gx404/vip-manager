@@ -13,7 +13,7 @@ const urgency = (days: number) => days < 0 ? "已逾期 " + -days + " 天" : day
 const cadence = (item: Subscription) => item.cycle === "custom" ? "每 " + item.customDays + " 天" : cycles[item.cycle];
 const mode = (item: Subscription) => item.autoRenew ? "自动续费" : "手动续费";
 const shade = (days: number) => days < 1 ? ["#991f32", "#fff0f2"] : days <= 3 ? ["#8b430c", "#fff4dc"] : ["#214f9c", "#edf4ff"];
-const cleanName = (item: Subscription) => line(item.name);
+const cleanName = (item: Subscription) => [line(item.name), line(item.alias ?? "")].filter(Boolean).join(" · ");
 const price = (item: Subscription) => money(item.amount, item.currency);
 
 function ordered(reminders: Reminder[]) {
@@ -32,7 +32,6 @@ function title(reminders: Reminder[], test: boolean, appTitle: string) {
 
 function itemMarkup({ item, days, advanced }: Reminder) {
   const [ink, wash] = shade(days);
-  const brand = /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : "#3b82f6";
   const plan = item.plan ? " · " + html(line(item.plan)) : "";
   const detail = advanced ? "原账期今日结束，会员看板已进入下一期。" : "";
   return "" +
@@ -40,7 +39,7 @@ function itemMarkup({ item, days, advanced }: Reminder) {
     '<tr><td style="padding:15px 16px 16px;">' +
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>' +
     '<td valign="top" style="font-size:16px;line-height:24px;color:#18293e;font-weight:700;">' +
-    '<span style="color:' + brand + ';" aria-hidden="true">&#9632;</span>&nbsp;' + html(cleanName(item)) +
+    '<span style="color:#48586e;" aria-hidden="true">&#9632;</span>&nbsp;' + html(cleanName(item)) +
     '<span style="font-size:13px;font-weight:400;color:#48586e;">' + plan + "</span></td>" +
     '<td align="right" valign="top" style="padding-left:8px;white-space:nowrap;">' +
     '<span style="display:inline-block;padding:3px 7px;background:' + wash + ';color:' + ink +
@@ -124,7 +123,7 @@ export function barkReminder(input: Reminder[], test = false, upcoming?: BarkRen
   const items = ordered(input);
   if (!items.length) throw new Error("A reminder needs at least one subscription");
   const field = (value: string) => line(value).replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, "").replace(/\s+/g, " ").trim();
-  const name = (item: Subscription) => field(item.name) || "订阅";
+  const name = (item: Subscription) => [field(item.name) || "订阅", field(item.alias ?? "")].filter(Boolean).join(" · ");
   const testLabel = test ? "（测试预览）" : "";
 
   if (items.length === 1) {

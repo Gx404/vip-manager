@@ -6,16 +6,20 @@ import type { CurrencyCode } from "./currency.ts";
 type Interval = { startDate: string; endDate: string };
 export type ReportEntry = Interval & {
   id: string; subscriptionId: string; label: string; plan: string; category: string;
+  alias?: string; deleted?: boolean; rate: number | null; rateDate: string | null;
   paidOn: string; amount: number | null; originalAmount: number; currency: CurrencyCode; source: "payment" | "subscription";
   // Service coverage is retained for display; expenditure always uses the actual payment amount.
   segments: Interval[];
 };
 
 /** Only explicit valid payments are expenditure. Legacy schedules/facts never create a charge. */
-export function reportEntries(logs: RenewalLog[], _items: Subscription[], today: string, _billingFacts: BillingFact[] = []) {
+export function reportEntries(logs: RenewalLog[], items: Subscription[], today: string, _billingFacts: BillingFact[] = []) {
+  // 别名只用于管理界面展示，名称、套餐、分类和金额始终沿用付款时快照。
+  const aliases = new Map(items.map(item => [item.id, item.alias]));
   const confirmed: ReportEntry[] = logs.filter(log => paymentState(log) === "paid" && log.payment!.paidOn <= today).map(log => {
     const p = log.payment!;
     return { id: log.id, subscriptionId: log.subscriptionId, label: log.subscriptionName, plan: p.plan, category: p.category,
+      alias: aliases.get(log.subscriptionId), deleted: !aliases.has(log.subscriptionId), rate: p.rate, rateDate: p.rateDate,
       startDate: p.startDate, endDate: p.endDate, paidOn: p.paidOn, amount: paymentCny(p), originalAmount:p.amount, currency:p.currency, source: "payment", segments: [p] };
   });
   // Keep the old response keys for imports/tests and callers; both views now have one paid-only meaning.

@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     ...loadEnv(mode, fileURLToPath(new URL("../", import.meta.url)), keys),
     ...loadEnv(mode, fileURLToPath(new URL("./", import.meta.url)), keys),
   };
-  const title = resolveAppTitle(env.VITE_APP_TITLE || env.APP_TITLE);
+  const title = resolveAppTitle(env.VITE_APP_TITLE?.trim() || env.APP_TITLE?.trim() || "VIP");
   const timeZone = resolveTimeZone(env.VITE_TIME_ZONE || env.TZ || env.APP_TIMEZONE);
   const htmlTitle = title.replace(/[&<>]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character]!);
 

@@ -2,15 +2,24 @@
 
 所有数据接口均在 `/api` 下，使用 JSON。前端默认走同源反向代理；独立分域部署时前端设置 `VITE_API_BASE_URL`，后端 `PUBLIC_ORIGIN` 设为前端来源。
 
-登录态使用后端设置的 HttpOnly Cookie，前端必须 `credentials: "include"`。浏览器不能读取会话 token。所有 POST 同时需要 `Content-Type: application/json` 和 `X-Requested-With: membership-dashboard`；请求 Origin 必须匹配唯一配置来源。没有任何接口会信任旧平台身份请求头。
+浏览器使用后端设置的 HttpOnly Cookie，前端必须 `credentials: "include"`。所有 POST 都需要 `Content-Type: application/json`，浏览器会话另需 `X-Requested-With: membership-dashboard`。请求携带 Origin 时必须匹配配置来源。
+
+外部客户端使用 `Authorization: Bearer <令牌>`。显式 Authorization 独立校验，忽略 Cookie，认证失败返回 401，权限不足返回 403。令牌不能调用登录或退出接口。详见 [MCP 接入说明](../mcp/README.md)。
+
+- `read`（默认）可 GET 看板、订阅及历史、付款及对账、待核对账期和汇率。
+- `read_write` 另可 POST 订阅的 create、update、delete、renew、undoRenew，删除失效历史，补录、确认、更正或删除付款。
+- `full` 可调用除登录、退出以外的全部 API，包括会话查询、订阅全部操作、通知管理与测试、备份导出与恢复、创建及吊销令牌。仍受所属用户和原接口权限约束，例如通知设置仅供主管理员使用。可签发新的全部权限令牌，吊销一枚不会连带吊销它已创建的其他令牌。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | GET | /api/health | 健康状态，不返回配置或私人数据 |
-| GET | /api/dashboard | 首页快照：items、canManage、publicDashboard、today、timeZone、spending；公开模式支持匿名只读，包含获准公开的本月／年度支出聚合 |
+| GET | /api/dashboard | 匿名响应不含别名。首页快照：items、canManage、publicDashboard、today、timeZone、spending；公开模式支持匿名只读，包含获准公开的本月／年度支出聚合 |
 | POST | /api/auth/login | JSON：username、password |
 | GET | /api/auth/session | 当前用户 |
 | POST | /api/auth/logout | JSON：{}，销毁会话 |
+| GET | /api/tokens | 登录浏览器或 full，返回有效令牌 items，含 id、name、tokenPrefix、scopes、createdAt、lastUsedAt，时间为毫秒 |
+| POST | /api/tokens | 登录浏览器或 full，提交 name 和可选 scopes（默认 read，可选 read_write、full），201 返回 item 和仅此一次的 token |
+| POST | /api/tokens/revoke | 登录浏览器或 full，提交 { id }，立即吊销当前用户的指定令牌 |
 | GET | /api/notifications/status | 主管理员查看启用状态、脱敏邮箱、时区/时间、测试冷却和最近 5 条结果；不返回授权码 |
 | GET | /api/notifications/settings | 仅主管理员读取可编辑邮件设置、授权码是否已设置、revision 和环境变量锁定字段；不返回授权码 |
 | POST | /api/notifications/settings | `{ revision, settings }`；原子保存邮件配置并即时应用，不发邮件；版本冲突或环境覆盖返回 409 |
@@ -20,7 +29,7 @@
 | POST | /api/notifications/bark | 保存 `enabled`、`serverUrl`、`iconUrl`、`group`，可选 `deviceKey`。更换服务器时须重新填写已有 Key |
 | POST | /api/notifications/bark/test | 空 JSON `{}`；向已保存的服务器发送测试通知。冷却与 Email 分开 |
 | GET | /api/subscriptions | 返回 items、initialized |
-| POST | /api/subscriptions | 以下 action 操作 |
+| POST | /api/subscriptions | 以下 action 操作。item.alias 为可选私有别名，空白合并后最多 24 个字符。更新省略时保留，空串清除。提醒和管理员备份包含别名 |
 | GET | /api/payments | 当前用户有效的续费与付款记录，返回 logs，以及报表/有效期计算用 billingFacts；已撤销和作废记录不再返回 |
 | GET | /api/payments/reconciliation | 当前会员已知但尚未确认付款的账期，返回 periods；只读，不生成付款或费用 |
 | GET | /api/payments/pending-periods | 查询 id 指定的自动续期记录，返回逐期待核对的 periods；已付款或明确排除的区间不再列出 |
@@ -35,7 +44,7 @@
 | POST | /api/backup/preview | { backup }，完整校验并返回计数及 revision，不写入数据 |
 | POST | /api/backup/import | { backup, mode, expectedRevision, confirmReplace? }，事务导入 |
 
-`/api/dashboard` 登录后返回完整当前用户记录；未登录且 `PUBLIC_DASHBOARD=true` 时仅返回单管理员的展示字段和获准公开的支出聚合，`note` 固定为空字符串、`version` 为 0、`canManage=false`，不返回其他用户记录、付款明细或账期事实。`today` 是应用时区的 YYYY-MM-DD，`timeZone` 与续期、付款日期校验一致。`spending` 为 monthTotal、yearTotal、monthCount、yearCount、monthMissingRates、yearMissingRates；只根据明确有效的已付款记录和真实付款日期汇总，缺汇率的付款保留数量、不计入人民币合计。未开启公开展示时返回 401。所有响应不缓存。`/api/subscriptions` 的读写、`/api/auth/session` 始终需要真实登录态；公开看板不授予写入权限。
+`/api/dashboard` 登录后返回完整当前用户记录；未登录且 `PUBLIC_DASHBOARD=true` 时仅返回单管理员的展示字段和获准公开的支出聚合，`note` 固定为空字符串、`version` 为 0、`canManage=false`，不返回其他用户记录、付款明细或账期事实。`today` 是应用时区的 YYYY-MM-DD，`timeZone` 与续期、付款日期校验一致。`spending` 为 monthTotal、yearTotal、monthCount、yearCount、monthMissingRates、yearMissingRates；只根据明确有效的已付款记录和真实付款日期汇总，缺汇率的付款保留数量、不计入人民币合计。未开启公开展示时返回 401。所有响应不缓存。订阅读写需要对应权限，`/api/auth/session` 接受浏览器登录态或 full 令牌；公开看板不授予写入权限。
 
 订阅操作：
 
@@ -46,7 +55,7 @@
 - undoRenew：id、version、logId。仅在手动续费后 30 秒且当前版本仍等于该流水结果版本时允许；恢复 item 并删除该次续费记录。兼容响应中的 renewal 只在本次结果中提供，不再持久化为已撤销记录。
 - delete：id、version、可选 deleteMode。默认 keep-payments，删除会员及未付款续期，保留有效已付款历史；purge 同事务清理该会员的付款、账期事实和关联提醒，不影响其他会员或其他用户。
 
-会员记录字段：id、name、plan、category、amount、currency、purchaseDate、fxRateToCny、fxRateDate、fxRateSource、cycle、customDays、startDate、endDate、reminderDays、autoRenew、note、color、version。
+会员记录字段：id、name、alias（可选）、plan、category、amount、currency、purchaseDate、fxRateToCny、fxRateDate、fxRateSource、cycle、customDays、startDate、endDate、reminderDays、autoRenew、note、color、version。
 
 **v5 及以后的 amount 是原币金额，不再是旧 v4 的人民币折算值**，最多两位小数，范围 0–10,000,000。currency 使用 [币种清单](../shared/currency.ts) 中的 30 个代码；fxRateToCny 为每单位原币对应的人民币数（大于 0、不超过 100,000）。外币必须提供完整的购买日期、报价日期、汇率与来源；fxRateDate 不得晚于 purchaseDate。fxRateSource 为 manual 或 frankfurter。省略币种的旧记录按 CNY 处理，人民币汇率只能为 1。日期为 YYYY-MM-DD，1900–2200 年，endDate 必须大于 startDate。006 迁移增加邮件提醒发送去重与失败重试记录，不改变会员账期数据。
 

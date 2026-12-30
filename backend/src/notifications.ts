@@ -73,15 +73,15 @@ export class EmailNotificationService {
     const { deliveries, tests } = tables[channel];
     this.expireLeases(channel, this.clock().getTime());
     const rows = this.db.prepare(
-      "SELECT 'reminder' AS kind,COALESCE(s.name,'已删除订阅') AS name,d.status,d.updated_at AS time,d.last_error AS error " +
+      "SELECT 'reminder' AS kind,COALESCE(s.name,'已删除订阅') AS name,s.alias,d.status,d.updated_at AS time,d.last_error AS error " +
       "FROM " + deliveries + " d LEFT JOIN subscriptions s ON s.user_id=d.user_id AND s.id=d.subscription_id WHERE d.user_id=? " +
-      "UNION ALL SELECT 'test',?,status,attempted_at,last_error FROM " + tests + " WHERE user_id=? ORDER BY time DESC LIMIT 5"
+      "UNION ALL SELECT 'test',?,NULL,status,attempted_at,last_error FROM " + tests + " WHERE user_id=? ORDER BY time DESC LIMIT 5"
     ).all(user, "测试" + tables[channel].name, user);
     const test = this.db.prepare("SELECT attempted_at FROM " + tests + " WHERE user_id=?").get(user);
     return {
       testAvailableAt: test ? Number(test.attempted_at) + testCooldown : 0,
       recent: rows.map(row => ({
-        kind: row.kind as "test" | "reminder", name: String(row.name), status: row.status as DeliveryState,
+        kind: row.kind as "test" | "reminder", name: String(row.name), ...(row.alias ? { alias: String(row.alias) } : {}), status: row.status as DeliveryState,
         updatedAt: Number(row.time), error: row.error ? String(row.error) : null,
       })),
     };

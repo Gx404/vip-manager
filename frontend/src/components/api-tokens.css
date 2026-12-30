@@ -1,0 +1,14 @@
+.token-form,.token-secret{display:grid;gap:14px}
+.token-form{grid-template-columns:minmax(0,1fr) 110px;align-items:center}
+.token-form .button{justify-self:end}
+.token-secret{padding:18px;background:var(--wash);border:1px solid var(--line);border-radius:12px}
+.token-secret code{user-select:all;word-break:break-all}
+.token-list{margin-top:8px}
+.token-list h3{font-size:16px;font-weight:600;padding-bottom:12px}
+.token-list span{display:inline-block;background:var(--soft);color:var(--text);font-size:12px;font-weight:500;border-radius:6px;padding:2px 7px;margin-left:4px}
+.token-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;border-top:1px solid var(--line);padding:18px 0}
+.token-row svg{align-self:start;margin-top:3px;color:var(--muted)}
+.token-row code,.token-row small{display:block;margin-top:5px;font-size:13px;color:var(--muted)}
+.token-row .button{min-height:32px;padding-inline:12px;font-size:13px}
+.token-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:2/-1;font-size:13px}
+.token-confirm p{margin-right:auto}

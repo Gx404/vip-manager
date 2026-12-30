@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -27,6 +27,8 @@ export async function verifyPassword(password: string, encoded: string): Promise
 
 export const digestToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export type User = { id: number; username: string };
+export const tokenScopes = ["read", "read_write", "full"] as const;
+type Scope = typeof tokenScopes[number];
 
 /** Normalize IPv4-mapped peers so the same client cannot get separate IPv4/IPv6 buckets. */
 export function normalizeClientIp(ip: string): string { return ip.trim().toLowerCase().replace(/^::ffff:/, ""); }
@@ -117,6 +119,41 @@ export class AuthService {
     const row = this.db.prepare(`SELECT users.id,users.username FROM sessions JOIN users ON users.id=sessions.user_id
       WHERE sessions.token_hash=? AND sessions.expires_at>?`).get(digestToken(token), Date.now());
     return row ? { id: Number(row.id), username: String(row.username) } : null;
+  }
+
+  createToken(owner: number, name: string, scopes: Scope) {
+    const token = "vip_" + randomBytes(32).toString("base64url");
+    const item = { id: randomUUID(), name, tokenPrefix: token.slice(0, 12), scopes, createdAt: this.clock(), lastUsedAt: null };
+    this.db.prepare(`INSERT INTO api_tokens(id,user_id,name,token_prefix,token_hash,scopes,created_at)
+      VALUES(?,?,?,?,?,?,?)`).run(item.id, owner, name, item.tokenPrefix, digestToken(token), scopes, item.createdAt);
+    return { item, token };
+  }
+
+  listTokens(owner: number) {
+    return this.db.prepare(`SELECT id,name,token_prefix AS tokenPrefix,scopes,created_at AS createdAt,last_used_at AS lastUsedAt
+      FROM api_tokens WHERE user_id=? AND revoked_at IS NULL ORDER BY created_at DESC,id`).all(owner);
+  }
+
+  revokeToken(owner: number, id: string): void {
+    const result = this.db.prepare("UPDATE api_tokens SET revoked_at=? WHERE user_id=? AND id=? AND revoked_at IS NULL")
+      .run(this.clock(), owner, id);
+    if (!result.changes) throw new ApiError(404, "令牌不存在或已吊销。", "NOT_FOUND");
+  }
+
+  bearer(header: string): { user: User; scopes: Scope; tokenId: string } {
+    const token = /^Bearer +(vip_[A-Za-z0-9_-]{43})$/i.exec(header)?.[1];
+    const row = token && this.db.prepare(`SELECT users.id,users.username,t.scopes,t.id AS tokenId
+      FROM api_tokens t JOIN users ON users.id=t.user_id WHERE t.token_hash=? AND t.revoked_at IS NULL`)
+      .get(digestToken(token));
+    if (!row) throw new ApiError(401, "API 令牌无效或已吊销。", "INVALID_TOKEN");
+    return { user: { id: Number(row.id), username: String(row.username) }, scopes: row.scopes as Scope, tokenId: String(row.tokenId) };
+  }
+
+  recordTokenUse(tokenId: string): void {
+    if (!this.db.prepare("UPDATE api_tokens SET last_used_at=? WHERE id=? AND revoked_at IS NULL")
+      .run(this.clock(), tokenId).changes) {
+      throw new ApiError(401, "API 令牌无效或已吊销。", "INVALID_TOKEN");
+    }
   }
 
   logout(token: string): void {

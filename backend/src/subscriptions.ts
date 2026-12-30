@@ -5,6 +5,7 @@ import { automaticPeriod, billingAnchor, dateInTimeZone, nextRenewalPeriod } fro
 import { actionSchema, dateSchema, subscriptionSchema } from "./validation.ts";
 import { ApiError } from "./errors.ts";
 import { transaction } from "./database.ts";
+import { syncOtherPayments } from "./reclassify.ts";
 import { RenewalHistory, renewalFromRow } from "./renewal-history.ts";
 import type { RenewalLog } from "../../shared/renewals.ts";
 import { ExchangeRates } from "./exchange-rates.ts";
@@ -16,6 +17,7 @@ import { paymentState, type RenewalPaymentInput } from "../../shared/payments.ts
 type Row = Record<string, unknown>;
 export function subscriptionFromRow(row: Row): Subscription {
   const item: Subscription = {
+    ...(typeof row.alias === "string" ? { alias: row.alias } : {}),
     ratePending: Boolean(row.rate_pending),
     id: String(row.id), name: String(row.name), plan: String(row.plan), category: String(row.category),
     amount: Number(row.original_amount_cents) / 100, cycle: row.cycle as Subscription["cycle"], customDays: Number(row.custom_days),
@@ -145,6 +147,7 @@ export class SubscriptionService {
           .run(owner,item.id,...values(item),Date.now(),billingAnchor(item));
         this.initialize(owner);
         this.db.prepare("UPDATE subscriptions SET rate_pending=? WHERE user_id=? AND id=?").run(Number(Boolean(item.ratePending)),owner,item.id);
+        if (item.alias) this.db.prepare("UPDATE subscriptions SET alias=? WHERE user_id=? AND id=?").run(item.alias,owner,item.id);
         if(input.payment) this.payments.recordInitialPayment(owner,item.id,input.payment);
         return { item: this.get(owner,item.id) };
       });
@@ -209,9 +212,13 @@ export class SubscriptionService {
         const changed = subscriptionSchema.parse(input.item) as Subscription;
         if (changed.id !== item.id) throw new ApiError(400,"记录标识不一致。");
         const scheduleChanged = changed.startDate !== item.startDate || changed.endDate !== item.endDate || changed.cycle !== item.cycle || changed.customDays !== item.customDays;
-        this.db.prepare(`UPDATE subscriptions SET name=?,plan=?,category=?,amount_cents=?,cycle=?,custom_days=?,start_date=?,
+        const result = this.db.prepare(`UPDATE subscriptions SET alias=?,name=?,plan=?,category=?,amount_cents=?,cycle=?,custom_days=?,start_date=?,
           end_date=?,reminder_days=?,auto_renew=?,note=?,color=?,currency=?,purchase_date=?,fx_rate_to_cny=?,fx_rate_date=?,fx_rate_source=?,original_amount_cents=?,version=version+1,updated_at=? WHERE user_id=? AND id=? AND version=?`)
-          .run(...values(changed),Date.now(),owner,item.id,item.version);
+          .run(changed.alias ?? item.alias ?? "",...values(changed),Date.now(),owner,item.id,item.version);
+        if (result.changes !== 1) throw new ApiError(409,"记录已在其他页面修改，请刷新后再试。","VERSION_CONFLICT");
+        if (changed.category !== item.category && changed.category !== "其他服务") {
+          syncOtherPayments(this.db,owner,item.id,changed.category);
+        }
         if (scheduleChanged) this.db.prepare("UPDATE subscriptions SET renewal_anchor_date=? WHERE user_id=? AND id=?").run(billingAnchor(changed),owner,item.id);
         this.db.prepare("UPDATE subscriptions SET rate_pending=? WHERE user_id=? AND id=?").run(Number(Boolean(changed.ratePending)),owner,item.id);
       } else if (input.action === "renew") {
@@ -251,7 +258,7 @@ export class SubscriptionService {
 
   /** Compare user-entered fields, excluding derived FX quotes that may finish after a lost response. */
   private sameCreation(saved: Subscription, draft: Subscription): boolean {
-    const canonical=(item:Subscription)=>({name:item.name,plan:item.plan,category:item.category,amount:item.amount,
+    const canonical=(item:Subscription)=>({name:item.name,alias:item.alias ?? "",plan:item.plan,category:item.category,amount:item.amount,
       currency:item.currency??"CNY",purchaseDate:item.purchaseDate??item.startDate,cycle:item.cycle,customDays:item.customDays,
       startDate:item.startDate,endDate:item.endDate,reminderDays:item.reminderDays,autoRenew:item.autoRenew,note:item.note,color:item.color});
     return JSON.stringify(canonical(saved))===JSON.stringify(canonical(draft));

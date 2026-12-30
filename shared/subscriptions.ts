@@ -8,12 +8,18 @@ export function normalizeCategory(value: unknown): unknown {
   const aliases: Record<string, string> = { "购物会员": "购物电商", "云盘存储": "云存储", "效率办公": "办公效率", "网络服务": "云服务与网络" };
   return typeof value === "string" && Object.hasOwn(aliases, value) ? aliases[value] : value;
 }
+export const aliasLimit = 24;
+export const normalizeAlias = (value: string) => value.trim().replace(/\s+/gu, " ");
+export const validAlias = (value: string) =>
+  Array.from(value).length <= aliasLimit && !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(value);
+export const aliasError = `别名最多 ${aliasLimit} 个字符，请勿使用控制字符。`;
+
 export const cycles = { monthly: "月付", quarterly: "季付", yearly: "年付", custom: "自定义" } as const;
 export type Subscription = CurrencySnapshot & {
   ratePending?: boolean;
   coverageStartDate?: string;
   renewalAnchorDate?: string;
-  id: string; name: string; plan: string; category: string; amount: number;
+  id: string; name: string; alias?: string; plan: string; category: string; amount: number;
   cycle: keyof typeof cycles; customDays: number; startDate: string; endDate: string;
   reminderDays: number; autoRenew: boolean; note: string; color: string; version: number;
 };

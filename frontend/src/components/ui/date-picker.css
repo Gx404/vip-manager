@@ -1,0 +1,56 @@
+.date-trigger,.date-head,.date-nav,.date-nav>div,.date-actions,.date-panel button{
+  display:flex;align-items:center;justify-content:center;gap:6px
+}
+.date-trigger{color:var(--ink);gap:9px;min-height:40px;font-weight:400;border-radius:9px}
+.date-trigger svg{color:var(--muted)}
+.form-field .date-trigger{border:1px solid var(--line);background:var(--wash);justify-content:space-between;padding:0 11px;font-size:15px}
+.calbar .date-trigger{font-size:17px;font-weight:600}
+.date-shade{position:fixed;inset:0;z-index:82;background:#12141b0a}
+.date-panel{
+  position:fixed;z-index:83;left:var(--date-x);top:var(--date-y);outline:none;
+  width:350px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;
+  padding:14px 16px 16px;border-radius:20px;border:1px solid var(--line);
+  color:var(--ink);background:var(--paper);box-shadow:0 16px 54px #0e121b26,0 3px 10px #0001;
+  font:400 15px/1.4 var(--app-font);font-variant-numeric:tabular-nums;--date-size:36px
+}
+.date-head,.date-nav,.date-actions{justify-content:space-between}
+.date-head h2{font-size:15px;font-weight:500;color:var(--text)}
+.date-head button,.date-nav button{height:36px;min-width:36px;border-radius:50%}
+.date-head button{background:var(--soft);width:32px;height:32px;min-width:32px;color:var(--muted)}
+.date-nav{margin:6px 0}
+.date-nav>div button{font-size:17px;font-weight:600;border-radius:10px;padding:0 6px;gap:4px}
+.date-nav>div svg{width:14px;color:var(--muted)}
+.date-grid{display:grid;align-items:center;justify-items:center;row-gap:3px}
+.date-days{grid-template-columns:repeat(7,1fr)}
+.date-days small{line-height:32px;font-size:13px}
+.date-days button{height:var(--date-size);width:var(--date-size);border-radius:50%}
+.date-periods{grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 0}
+.date-periods button{width:100%;height:48px;border-radius:12px}
+.date-grid [aria-current]{box-shadow:inset 0 0 0 1px var(--ink)}
+.date-grid [aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:600}
+.date-panel button:disabled{opacity:.32}
+.date-panel button:focus-visible,.date-panel input:focus-visible{outline:2px solid var(--muted);outline-offset:1px}
+.date-actions{margin-top:14px;border-top:1px solid var(--line);padding-top:14px;gap:10px}
+.date-actions .text-action{min-width:42px;color:var(--ink);height:40px}
+.date-actions input{width:0;flex:1;min-width:0;border:1px solid var(--line);background:var(--wash);border-radius:10px;height:40px;text-align:center;font-size:16px}
+.date-actions .primary{height:40px;border-radius:10px}
+.date-error{margin-top:10px;color:var(--destructive);font-size:14px}
+@media(hover:hover){
+  .date-nav button:enabled:hover,.date-grid button:enabled:not([aria-pressed=true]):hover{background:var(--soft)}
+}
+@media(max-width:750px){
+  .date-shade{background:#090a1066}
+  .date-trigger{font-size:16px}
+  .date-panel{
+    inset:auto 0 0;width:100%;max-width:none;max-height:94dvh;box-sizing:border-box;
+    border:0;border-radius:24px 24px 0 0;padding:10px max(15px,calc((100vw - 430px)/2)) max(22px,env(safe-area-inset-bottom));
+    --date-size:min(44px,12vw);font-size:16px;animation:rise-in .22s cubic-bezier(.2,.76,.26,1)
+  }
+  .date-panel:before{content:"";display:block;background:var(--line);width:36px;height:4px;border-radius:2px;margin:0 auto 10px}
+  .date-head h2{font-size:17px;color:var(--ink);font-weight:600}
+  .date-nav button,.date-head button{height:42px;min-width:42px}
+  .date-actions{gap:12px}
+  .date-actions input,.date-actions button{height:46px}
+  .date-actions .primary{padding:0 22px}
+}
+@media(prefers-reduced-motion:reduce){.date-panel{animation:none}}

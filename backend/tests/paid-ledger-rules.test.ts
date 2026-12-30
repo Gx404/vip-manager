@@ -41,6 +41,22 @@ test("new membership only counts an explicitly confirmed initial payment and rol
   assert.equal(service.list(1).items.some(item=>item.id===failure.id),false);
 });
 
+test("提前付款记入实付当月，未来开通不允许未来付款", t => {
+  const { db, service, payments } = setup();
+  t.after(() => db.close());
+  const paidOn = "2026-10-26";
+  const item = { ...draft(), purchaseDate: paidOn, startDate: "2026-11-01", endDate: "2026-12-01" };
+  service.execute(1, { action: "create", item, payment: { ...charge(), paidOn } });
+  const receipt = payments.all(1)[0].payment!;
+  assert.deepEqual([receipt.paidOn, receipt.startDate, receipt.endDate], [paidOn, item.startDate, item.endDate]);
+  assert.equal(paymentReport(payments.all(1), service.list(1).items, paidOn, "2026-10").total, 29.9);
+  assert.throws(() => service.execute(1, {
+    action: "create", item: { ...item, id: randomUUID() }, payment: { ...charge(), paidOn: "2026-10-27" },
+  }), { status: 400, message: "付款日期不能晚于今天。" });
+  assert.equal(payments.all(1).length, 1);
+  assert.equal(service.list(1).items.length, 1);
+});
+
 test("stable creation ID tolerates a lost response and rejects changed data/payment or later changes",t=>{
   const {db,service,payments}=setup();t.after(()=>db.close());
   const input={action:"create",item:draft(),payment:charge()};

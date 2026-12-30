@@ -21,7 +21,7 @@ export function RecentDeliveries({ status, timeZone }: { status: DeliveryHistory
   if (!status.recent.length) return null;
   return <details className="email-results"><summary>最近发送记录</summary><ul>
     {status.recent.map((item, index) => <li key={item.kind + item.updatedAt + index}>
-      <span>{item.name} · {stateLabels[item.status]}</span>
+      <span>{item.name}{item.alias && ` · ${item.alias}`} · {stateLabels[item.status]}</span>
       <time dateTime={new Date(item.updatedAt).toISOString()}>{new Date(item.updatedAt).toLocaleString("zh-CN", { timeZone })}</time>
       {item.error && <small role="status">{item.error}</small>}
     </li>)}
@@ -96,13 +96,13 @@ export function ReminderSettings({ onBusyChange }: { onBusyChange?: (busy: boole
           <Bell size={16} aria-hidden="true" /><span>Bark</span><EnabledBadge enabled={bark?.enabled} error={Boolean(errors.bark)} />
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="email">
+      <TabsContent value="email" forceMount hidden={channel !== "email"}>
         <EmailReminders status={email} error={errors.email} saving={saving} sending={sending === "email"} cooldown={cooldown(email)}
           onReload={() => void reload("email")} onTest={() => void sendTest("email")} onBusyChange={setSaving}>
           {email && <RecentDeliveries status={email} timeZone={email.timeZone} />}
         </EmailReminders>
       </TabsContent>
-      <TabsContent value="bark">
+      <TabsContent value="bark" forceMount hidden={channel !== "bark"}>
         {errors.bark && <p role="alert" className="inline-error">{errors.bark}</p>}
         {bark ? <>
           <BarkSettingsForm status={bark} sending={sending === "bark"} cooldown={cooldown(bark)}

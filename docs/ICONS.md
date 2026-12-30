@@ -6,7 +6,7 @@
 
 | 服务 | 常用别名 | 图标来源 |
 | --- | --- | --- |
-| 百度网盘 | 百度网盘、百度云盘、百度云、BaiduNetdisk、BaiduPan | [百度网盘官网原始 88×88 图标](https://nd-static.bdstatic.com/m-static/wp-brand/img/logo-pan.6af52c5e.png) |
+| 百度网盘 | 百度网盘、百度云网盘、百度云盘、百度云、BaiduNetdisk、BaiduPan | [百度网盘官网原始 88×88 图标](https://nd-static.bdstatic.com/m-static/wp-brand/img/logo-pan.6af52c5e.png) |
 | OpenAI / ChatGPT | OpenAI、ChatGPT、GPT、GPT Plus、GPT Pro | [Homarr 绿色 ChatGPT SVG](https://github.com/homarr-labs/dashboard-icons/blob/adca944175c9a3eb0471f78a4da87f237476d585/svg/chatgpt.svg) |
 | Claude | Claude、Anthropic | [LobeHub Claude SVG](https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/claude-color.svg) |
 | DeepSeek | DeepSeek、深度求索 | [LobeHub DeepSeek SVG](https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/deepseek-color.svg) |
@@ -18,7 +18,7 @@
 
 ## 扩展品牌（2026-10-07）
 
-现共支持 63 类品牌（2026-10-26 更新）。匹配时优先选择最长别名，因此 `YouTube Music` 不会被较短的 `YouTube` 抢先匹配，`GitHub Copilot` 也不会匹配成 GitHub。仅识别名称前缀，不在浏览器中自动搜索图片。
+现共支持 66 类品牌。匹配时优先选择最长别名，因此 `YouTube Music` 不会被较短的 `YouTube` 抢先匹配，`GitHub Copilot` 也不会匹配成 GitHub。仅识别名称前缀，不在浏览器中自动搜索图片。
 
 | 服务 | 常用别名 | 固定版本来源 |
 | --- | --- | --- |
@@ -82,9 +82,13 @@
 | Tailscale | tailscale | [Homarr SVG](https://github.com/homarr-labs/dashboard-icons/blob/adca944175c9a3eb0471f78a4da87f237476d585/svg/tailscale.svg) |
 | CapCut / 剪映 | capcut、剪映 | [LobeHub SVG](https://github.com/lobehub/lobe-icons/blob/c385b2b8d1f9e19aa86e628d4e23c91ee1111a47/packages/static-svg/icons/capcut.svg) |
 
-Simple Icons 图标按该库品牌色设置 SVG 根节点 fill，淘宝为 #E94F20、网易云音乐为 #D43C33、哔哩哔哩为 #00A1D6，修复未填色导致的默认黑色。OpenAI / ChatGPT 改用绿色 ChatGPT 图标。Cursor、Grok、Notion 等原本为单色的标志保留原配色，不随意染色。Kimi 的字形填色从白色改为 #161616 以适配浅色背景，保留原路径与蓝色圆点；除 QQ 上述视窗调整外，其余 LobeHub 与 Homarr SVG 图形未修改。Homarr 图标源自 `adca944175c9a3eb0471f78a4da87f237476d585`，Apache-2.0 许可证与原版权声明保留在 [HOMARR-ICONS-LICENSE.txt](../frontend/public/brands/HOMARR-ICONS-LICENSE.txt)。图标只是识别标记，不能据此确认订阅或付款状态。
+Simple Icons 图标按该库品牌色设置 SVG 根节点 fill，淘宝为 #E94F20、网易云音乐为 #D43C33、哔哩哔哩为 #00A1D6，修复未填色导致的默认黑色。OpenAI / ChatGPT 使用已收录的 [LobeHub 单色图标](../frontend/public/brands/openai.svg)，绿色版本作为历史资源保留。Cursor、Grok、Notion 等原本为单色的标志保留原配色，不随意染色。Kimi 的字形填色从白色改为 #161616 以适配浅色背景，保留原路径与蓝色圆点；除 QQ 上述视窗调整外，其余 LobeHub 与 Homarr SVG 图形未修改。Homarr 图标源自 `adca944175c9a3eb0471f78a4da87f237476d585`，Apache-2.0 许可证与原版权声明保留在 [HOMARR-ICONS-LICENSE.txt](../frontend/public/brands/HOMARR-ICONS-LICENSE.txt)。图标只是识别标记，不能据此确认订阅或付款状态。
 
 资源核对日期：2026-10-09；VMISS、移动云电脑于 2026-10-26 补充核对。百度网盘、醒图、京东、盒马、VMISS、移动云电脑保留官方原始 PNG，YUNYOO 使用官网 120×120 ICO，其他匹配品牌使用本地 SVG；不放大 32×32 favicon。统一 44px 图标区域与 36px 图像尺寸，不添加第二层边框或阴影，保留品牌图形原本比例。没有适配的名称继续显示首字，不会猜测或抓取不明来源图片。
+
+## Wallet 展示资源
+
+天翼云（CTYun、天翼云盘）、ShanDun（闪盾）、PPflight 使用项目原创非官方 SVG。英文匹配保留分隔符及常用套餐后缀，避免截取无关单词。淘宝使用已收录的 Simple Icons 版本。VMISS、百度网盘和移动云电脑的透明展示版本及处理说明见[本地资源声明](../frontend/public/brands/README.md)。
 
 ## 增加其他图标
 
@@ -95,4 +99,4 @@ Simple Icons 图标按该库品牌色设置 SVG 根节点 fill，淘宝为 #E94F
 
 ## 使用边界
 
-LobeHub SVG 的 MIT 代码许可证保存在 [LOBE-ICONS-LICENSE.txt](../frontend/public/brands/LOBE-ICONS-LICENSE.txt)；Simple Icons SVG 的 CC0 许可证保存在 [SIMPLE-ICONS-LICENSE.md](../frontend/public/brands/SIMPLE-ICONS-LICENSE.md)。所有品牌名称、商标的权利属于对应权利人，不由本项目重新授权；图标库的代码许可证不授予商标权。不表示合作或背书，再分发或商业使用前应核对适用品牌要求。项目没有开放任意图标地址或上传入口。
+LobeHub SVG 的 MIT 代码许可证保存在 [LOBE-ICONS-LICENSE.txt](../frontend/public/brands/LOBE-ICONS-LICENSE.txt)；Simple Icons SVG 的 CC0 许可证保存在 [SIMPLE-ICONS-LICENSE.md](../frontend/public/brands/SIMPLE-ICONS-LICENSE.md)。所有品牌名称、商标的权利属于对应权利人，不由本项目重新授权；图标库的代码许可证不授予商标权。不表示合作或背书，再分发或商业使用前应核对适用品牌要求。管理员可在浏览器本机选择图片，压缩后仅存本地，不接受外部图标地址。

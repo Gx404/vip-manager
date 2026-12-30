@@ -1,15 +1,22 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { matchBrand } from "../../../shared/brands.ts";
 
-const appIcons = new Set(["openai", "dmit", "vmiss", "mobile-cloud-pc", "jd", "hema", "xingtu", "taobao", "baidu-netdisk", "isvoro"]);
+export const initials = (name: string) => name.trim().match(/^[a-z0-9]{1,2}/i)?.[0].toUpperCase() ?? Array.from(name.trim())[0] ?? "订";
+const mono = new Set([
+  "openai", "grok", "notion", "cursor", "midjourney", "manus", "github", "capcut", "linear", "tailscale",
+  "apple-tv", "apple-music", "dropbox", "shandun", "ppflight", "tianyi-cloud", "vmiss", "yunyoo",
+]);
 
-/** Preserve native app artwork and give transparent marks their own balanced icon well. */
-export function ServiceLogo({ name, color }: { name: string; color: string }) {
+export function ServiceLogo({ name }: {name: string}) {
   const brand = matchBrand(name);
-  const [failedPath, setFailedPath] = useState<string | null>(null);
-  const showBrand = brand && failedPath !== brand.icon;
-  const treatment = showBrand ? appIcons.has(brand.key) ? "logo-app" : brand.key === "yunyoo" ? "logo-wordmark" : "logo-mark" : "logo-initial";
-  return <div className={`service-logo ${treatment}${showBrand ? " recognized-logo" : ""}`} data-brand={showBrand ? brand.key : undefined} style={{ "--brand-color": color } as CSSProperties} title={showBrand ? brand.label : name}>
-    {showBrand ? <img src={brand.icon} alt="" aria-hidden="true" width={44} height={44} loading="lazy" decoding="async" onError={() => setFailedPath(brand.icon)} /> : <span aria-hidden="true">{Array.from(name.trim())[0] || "订"}</span>}
-  </div>;
+  const [failedPath, setFailedPath] = useState("");
+  if (!brand || failedPath === brand.icon) {
+    return <div className="service-logo logo-initial" title={name}><span aria-hidden="true">{initials(name)}</span></div>;
+  }
+  return (
+    <div className={"service-logo" + (mono.has(brand.key) ? " mono" : "")} data-brand={brand.key} title={brand.label}>
+      <img src={brand.icon} alt="" aria-hidden="true" width={44} height={44} loading="lazy" decoding="async"
+        onError={() => setFailedPath(brand.icon)} />
+    </div>
+  );
 }

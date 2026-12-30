@@ -13,7 +13,7 @@ export type RenewalPaymentInput = Pick<PaymentInput, "amount" | "currency" | "pa
 export type PaymentPreview = PaymentInput & { rate: number | null; rateDate: string | null; duplicate: boolean };
 /** A known period without a confirmed payment, for explicit user reconciliation only. */
 export type ReconciliationPeriod = {
-  subscriptionId: string; subscriptionName: string; plan: string;
+  subscriptionId: string; subscriptionName: string; alias?: string; plan: string;
   startDate: string; endDate: string; amount: number; currency: CurrencyCode; paidOn: string;
 };
 export function paymentState(log: RenewalLog): "paid" | "pending" | "void" {

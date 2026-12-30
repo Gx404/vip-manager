@@ -131,7 +131,7 @@ export class PaymentService {
       candidates.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate));
       const first=candidates[0];
       if(first.startDate>today || !Number.isFinite(first.amount) || first.amount<0 || !this.uncovered(owner,subscriptionId,first.startDate,first.endDate)) continue;
-      periods.push({subscriptionId,subscriptionName:String(row.name),plan:String(row.plan),...first,currency:first.currency as ReconciliationPeriod["currency"],paidOn:first.startDate});
+      periods.push({subscriptionId,subscriptionName:String(row.name),...(row.alias ? {alias:String(row.alias)} : {}),plan:String(row.plan),...first,currency:first.currency as ReconciliationPeriod["currency"],paidOn:first.startDate});
     }
     return {periods};
   }
@@ -146,7 +146,7 @@ export class PaymentService {
     const boundaries=savedPendingBoundaries(log,anchor,[String(raw.previous_anchor_date),log.previousStartDate,log.previousEndDate,String(sub.renewal_anchor_date)]);
     for(let i=0;i<boundaries.length-1;i++) {
       const startDate=boundaries[i],endDate=boundaries[i+1];
-      if(startDate<=today&&this.uncovered(owner,log.subscriptionId,startDate,endDate)) periods.push({subscriptionId:log.subscriptionId,subscriptionName:log.subscriptionName,plan:String(sub.plan),startDate,endDate,
+      if(startDate<=today&&this.uncovered(owner,log.subscriptionId,startDate,endDate)) periods.push({subscriptionId:log.subscriptionId,subscriptionName:log.subscriptionName,...(sub.alias ? {alias:String(sub.alias)} : {}),plan:String(sub.plan),startDate,endDate,
         amount:log.amount===null?Number(sub.original_amount_cents)/100:Math.round(log.amount*100/log.periods)/100,currency:log.currency??"CNY",paidOn:startDate});
     }
     return {periods};

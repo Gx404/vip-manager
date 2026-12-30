@@ -1,0 +1,341 @@
+/* 通用表单与弹窗 */
+.login-dialog{top:50%;left:50%;transform:translate(-50%,-50%)}
+.login-dialog,[data-slot=alert-dialog-content]{width:min(620px,calc(100% - 32px));max-width:none;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border-radius:18px;font-size:14px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr);box-shadow:0 8px 36px #0001}
+.login-dialog,[data-slot=alert-dialog-content]{max-width:420px}
+[data-slot=dialog-header]{padding-right:25px;text-align:left}
+[data-slot=dialog-title]{line-height:1.4}
+[data-slot=dialog-overlay],[data-slot=alert-dialog-overlay]{background:#07070b57}
+.title-with-help,.field-label-with-help,.switch-field,.dialog-actions,.dialog-right-actions,.renewal-form-actions,.period-prompt,.history-pagination,.backup-actions,.backup-file,.email-reminder-heading,.email-reminder-controls,.renewal-history-toolbar,.renewal-history-summary,.ledger-row-main,.ledger-row-bottom,.renewal-service-period{display:flex;align-items:center;gap:10px}
+.context-help{color:var(--muted);padding:3px}
+.help-tooltip{max-width:min(315px,85vw);background:var(--ink);color:var(--paper);padding:12px 16px;border-radius:10px;line-height:1.7;font-size:13px;z-index:80}
+.help-arrow{fill:var(--ink)}
+fieldset,.form-field,.switch-field,.renewal-history-toolbar>*{min-width:0}
+.form-grid,.login-form,.simple-renewal-form,.backup-preview,.delete-options{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wide{grid-column:1/-1}
+.form-field,.renewal-period{display:grid;gap:6px;font-size:13px;color:var(--text)}
+.form-field input:not([type=checkbox]),.form-field textarea{display:block;min-width:0;width:100%;min-height:39px;max-width:100%;border-radius:8px;border:1px solid var(--line);background:var(--wash);padding:7px 10px;font-size:14px;color:var(--ink)}
+.form-field textarea{min-height:72px;resize:vertical}
+input[type=checkbox],input[type=radio]{accent-color:var(--ink);vertical-align:middle;margin-right:7px}
+.switch-field{align-self:end;min-height:39px}
+.period-prompt,.renewal-period,.backup-preview,.auto-fx{background:var(--wash);padding:13px 15px;border-radius:10px;font-size:13px}
+.period-prompt,.dialog-actions{margin-top:16px}
+.dialog-actions,.period-prompt,.history-pagination,.ledger-row-main,.ledger-row-bottom{justify-content:space-between}
+.dialog-actions,.period-prompt,.backup-actions,.backup-file,.email-reminder-controls,.renewal-history-toolbar,.renewal-history-summary,.ledger-row-bottom,.renewal-service-period{flex-wrap:wrap}
+.dialog-right-actions,.renewal-form-actions{justify-content:flex-end;margin-left:auto}
+.backup-file input{max-width:100%;font-size:13px}
+.delete-options{gap:6px}
+.delete-options p{margin-bottom:8px}
+.renewal-period strong{font-size:15px;color:var(--ink)}
+.renewal-note,.renewal-hint,.ledger-detail,.payment-badge,.renewal-service-period,.renewal-plan,.email-results,.email-reminder-controls{font-size:13px;color:var(--muted)}
+.renewal-note,.payment-form-title,.ledger-detail,.ledger-row-bottom,.email-reminder-controls,.email-results{margin-block:12px}
+.renewal-note .form-field,.ledger-detail p,.ledger-secondary-actions{margin-top:9px}
+
+/* 续费与对账 */
+.renewal-history-toolbar .account-trigger{flex:1;min-width:145px}
+.renewal-history-summary strong{margin-left:auto}
+.ledger-row{padding:15px 3px;border-top:1px solid var(--line)}
+.ledger-row-money{text-align:right}
+.ledger-row-main>div,.ledger-row-money span{display:grid;gap:4px}
+.ledger-row-main{align-items:start}
+.ledger-detail{margin-bottom:0}
+.renewal-service-period b,.payment-badge.paid{color:var(--ink)}
+.ledger-row-bottom .text-action{margin-left:auto}
+.payment-form-title{font-weight:600}
+
+/* 提醒中心沿用渠道组件的内部布局 */
+.email-reminders{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--wash)}
+.email-reminder-controls>span{margin-right:auto}
+.email-results li,.reminder-list>div{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.email-results li{flex-wrap:wrap;justify-content:space-between}
+.reminder-list>div>span{flex:1}
+.reminder-list b{font-size:12px;color:var(--text)}
+.reminder-list .button{min-height:32px;padding:0 10px}
+
+/* 支出分析 */
+.report-page{margin-top:26px}
+.report-links,.analysis-controls,.range-date,.range-date button{display:flex;align-items:center;gap:8px}
+.report-links{flex-wrap:wrap;justify-content:flex-end}
+.analysis-controls{margin:18px 0;background:var(--soft);border-radius:16px;padding:7px 14px 7px 7px;justify-content:space-between;font-size:16px}
+.time-tabs{display:grid;grid-template-columns:repeat(3,1fr);width:clamp(288px,37%,396px);height:46px}
+.time-tabs:before{inset:0 auto 0 0;width:calc(100% / 3);border-radius:11px}
+.dark :is(.time-tabs,.state-tabs):before{background:#404045}
+.time-tabs:has(button:nth-child(2)[aria-pressed=true]):before{transform:translateX(100%)}
+.time-tabs:has(button:last-child[aria-pressed=true]):before{transform:translateX(200%)}
+.time-tabs button{text-align:center;color:var(--muted)}
+.time-tabs [aria-pressed=true]{font-weight:600;color:var(--ink)}
+.range-date{justify-content:space-between;height:42px}
+.range-date span{color:var(--muted);font-size:15px;padding-inline:12px}
+.range-date button,.range-pop button{min-height:40px;border-radius:9px;min-width:40px;justify-content:center;text-align:center}
+.range-date button:hover,.range-pop button:hover{background:var(--wash)}
+.range-date button[aria-haspopup]{min-width:161px;font-weight:600}
+.range-date svg{width:18px;height:18px}
+.range-pop{background:var(--paper);border-radius:16px;padding:14px;border:1px solid var(--line);box-shadow:0 10px 35px #161a2324;z-index:35;width:min(310px,90vw);max-height:var(--radix-popover-content-available-height);overflow:auto}
+.range-options{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-block:8px}
+.range-options button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.range-pop>button{width:100%;border-top:1px solid var(--line);font-size:14px}
+@media(max-width:670px){
+  .analysis-controls{flex-direction:column;background:none;padding:0;gap:6px;margin-bottom:10px}
+  .time-tabs{width:100%;padding:5px;height:54px;background:var(--soft);border-radius:15px;font-size:15px}
+  .time-tabs:before{inset:5px auto 5px 5px;width:calc((100% - 10px) / 3)}
+  .range-date button{min-width:44px}
+  .report-heading{flex-wrap:wrap}
+  .report-links{flex:1;white-space:nowrap}
+  .report-links .button{padding-inline:8px;font-size:13px}
+}
+.report-heading,.report-details-heading,.analysis-filter,.report-section h3{display:flex;align-items:center;gap:10px}
+.report-heading,.report-details-heading,.analysis-filter{justify-content:space-between}
+.analysis-filter{flex-wrap:wrap}
+.report-eyebrow{font-size:13px;color:var(--muted)}
+.report-heading h2{font-size:25px;font-weight:600}
+.report-kpis,.report-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.report-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.report-kpis>button,.report-section{min-width:0;padding:21px;border:1px solid var(--line);border-radius:18px}
+.report-kpis>button{background:var(--wash);overflow-wrap:anywhere;align-content:start}
+.report-kpis>button:hover{background:var(--soft)}
+.report-page .choice-trigger,.payment-dialog .choice-trigger{width:auto;max-width:100%;min-height:36px}
+.report-page .choice-trigger{font-size:13px}
+.report-page .viewbar button{padding-inline:12px}
+.report-page .report-section>small{margin-top:6px}
+.report-section .muted{margin-top:12px;font-size:14px}
+.rank-list{margin-top:12px}
+.rank-toggle{width:100%;padding:10px 0 3px;text-align:center;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.rank-toggle:hover{color:var(--ink)}
+.rank-list button{display:flex;align-items:center;gap:11px;width:100%;font-size:14px;padding:10px 3px;overflow-wrap:anywhere;border-top:1px solid var(--line)}
+.rank-list button:hover,.rank-list button.highlight{background:var(--wash)}
+.rank-list .service-logo{width:24px;height:24px}
+.rank-list small{font-size:12px}
+.rank-list button>small{width:17px;text-align:center;flex:none}
+.rank-list b{margin-left:auto;max-width:46%;flex:none;text-align:right}
+.rank-list i{height:9px;width:9px;flex:none;border-radius:50%}
+.breakdown{display:grid;align-items:center;grid-template-columns:40% minmax(0,1fr);gap:20px}
+.donut{display:grid;place-items:center;max-width:218px;width:100%;margin:16px auto}
+.donut svg,.donut div{grid-area:1/1}
+.donut svg{width:100%;fill:none;stroke-width:15}
+.donut [role=button]{cursor:pointer;transition:opacity .15s}
+.donut div{pointer-events:none;text-align:center;width:65%;font-size:18px;overflow-wrap:anywhere}
+.donut b{display:block;letter-spacing:-.5px}
+.report-kpis span{color:var(--muted);font-size:13px}
+.report-kpis strong{display:block;font-size:clamp(20px,2.4vw,34px);letter-spacing:-.7px}
+.report-section h3{font-weight:600;min-height:38px;gap:4px}
+.report-page .context-help{padding:6px}
+.report-list{max-height:420px;overflow:auto;margin-top:15px}
+.report-list li{border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.report-list summary>b,.report-period-total{text-align:right;flex:none;max-width:46%;overflow-wrap:anywhere}
+.report-period-total{font-size:19px;letter-spacing:-.4px}
+.payment-dialog h3{font-size:17px;font-weight:600;margin-bottom:3px}
+.payment-dialog .report-list{margin-bottom:10px;max-height:none}
+.report-composition{margin-top:18px}
+.payment-categories{margin-top:12px}
+.payment-categories li>*{display:flex;align-items:center;gap:14px;padding:10px 0;width:100%;border-top:1px solid var(--line);font-size:14px}
+.payment-categories b{margin-left:auto}
+.payment-categories span:last-child{text-align:right;width:58px;color:var(--muted)}
+.payment-categories button:hover{background:var(--wash)}
+.payment-categories small{font-size:12px}
+.payment-dialog .payment-categories{margin:0}
+.payment-dialog .payment-categories button:after{content:"›";font-size:19px;color:var(--muted)}
+.report-list small{font-size:12px}
+.chart-scroll{overflow-x:auto;margin-top:16px}
+.trend-value{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}
+.trend-value strong{color:var(--ink);font-size:18px}
+.payment-chart{display:grid;grid-template-rows:minmax(0,1fr);height:216px}
+.chart-column{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding-top:24px;border-radius:8px;fill:color-mix(in srgb,var(--ink) 26%,var(--paper))}
+.chart-column svg{min-height:0;flex:1;max-width:116px;overflow:visible}
+.chart-column text{font-size:11px;fill:var(--muted)}
+@media(max-width:850px){.chart-column text{display:none}}
+.chart-column small{width:100%;text-align:center;border-top:1px solid var(--line);padding-top:6px}
+.chart-column:hover,.chart-column.selected{background:var(--wash);fill:var(--ink)}
+.chart-column.selected small{color:var(--ink);font-weight:600}
+@media(max-width:1050px){.report-columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:850px){.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:590px){
+  .login-dialog,[data-slot=alert-dialog-content]{width:calc(100% - 20px);padding:18px 15px;border-radius:14px;max-height:94dvh}
+  .form-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .dialog-actions{gap:15px}
+  .reminder-list>div{flex-wrap:wrap}
+  .email-reminders{padding:12px}
+  .renewal-history-toolbar .account-trigger{flex-basis:100%}
+  .report-kpis,.report-columns{gap:10px}
+  .report-kpis>button,.report-section{padding:13px}
+  .report-kpis>button small,.rank-list small{font-size:11.5px}
+  .report-page .viewbar button{padding-inline:8px}
+  .report-page .choice-trigger{padding-inline:8px}
+  .payment-chart{height:164px}
+  .chart-column small{font-size:11px}
+  .daily-chart{padding-inline:6px}
+  .daily-chart small{font-size:0;height:24px}
+  .daily-chart .chart-column:first-child small,.daily-chart .chart-column:nth-child(5n) small{font-size:11px;white-space:nowrap}
+  .trend-value>span{flex-basis:100%}
+  .breakdown{display:block}
+  .donut{max-width:175px}
+  .rank-list button{font-size:13px;gap:8px}
+  .report-heading h2{font-size:21px}
+  .report-list li{font-size:13px}
+  .report-list small{font-size:11px}
+}
+.report-list summary{display:flex;gap:12px;padding:15px 0;align-items:center}
+.report-list summary::-webkit-details-marker{display:none}
+.report-list summary>b{margin-left:auto;font-size:15px}
+.report-list summary>svg{flex:none;color:var(--muted)}
+.report-list [open] summary>svg{transform:rotate(180deg)}
+.report-list dl,.payment-dialog .report-details-heading,.renewal-history-summary{border-radius:12px;background:var(--wash);padding:15px 17px}
+.report-list dl{margin:0 0 16px;font-size:13px}
+.report-list dl div{display:flex;justify-content:space-between;gap:10px}
+.report-list dl div+div{margin-top:8px}
+.report-list dt{color:var(--muted);flex:none}
+.report-list dd{text-align:right}
+.payment-dialog .report-period-total,.renewal-history-summary strong{font-size:23px}
+.payment-dialog .report-list{margin-top:0}
+.ledger-row-main>.service-logo+div{flex:1;min-width:0}
+.ledger-row-main .ledger-row-money{max-width:40%}
+.ledger-row-main .service-logo{align-self:center}
+.ledger-row-bottom{margin-bottom:0}
+.ledger-detail{font-size:12px}
+
+/* 通用抽屉，确认框和登录框保持居中 */
+.membership-dialog:not(.login-dialog){
+  inset:0 0 auto auto;max-width:none;width:min(560px,100%);
+  height:100dvh;overflow:auto;scroll-padding-top:80px;overscroll-behavior:contain;overflow-wrap:anywhere;
+  border:0;border-radius:0;outline:none;box-shadow:-10px 0 45px #0001;
+  padding:0 28px 30px;gap:20px;font-size:14px;align-content:start;grid-template-columns:minmax(0,1fr);
+  animation:slide-in .24s cubic-bezier(.2,.76,.26,1)
+}
+.membership-dialog:not(.login-dialog)[data-state=closed]{animation:slide-out .18s ease}
+.membership-dialog:not(.login-dialog)>[data-slot=dialog-header]{
+  grid-area:1/1;position:sticky;top:0;z-index:2;background:var(--paper);
+  border-bottom:1px solid var(--line);padding:21px 34px 19px 0
+}
+.membership-dialog:not(.login-dialog)>[data-slot=dialog-close]{
+  grid-area:1/1;position:sticky;inset:16px 0 auto auto;align-self:center;justify-self:end;z-index:3;
+  padding:9px;border-radius:9px;background:var(--soft);color:var(--text)
+}
+.membership-dialog [data-slot=dialog-title]{font-size:20px;font-weight:600}
+.membership-dialog .dialog-actions,.renewal-form-actions{padding-top:17px;border-top:1px solid var(--line)}
+.form-field{align-content:start;grid-template-columns:minmax(0,1fr)}
+.choice-trigger,.choice-menu [role=menuitemradio],.account-search,.account-options button{display:flex;align-items:center;gap:10px}
+.choice-trigger{width:100%;min-width:0;min-height:39px;justify-content:space-between;border-radius:9px;padding:7px 11px;border:1px solid var(--line);background:var(--wash);color:var(--ink);font-size:14px}
+.choice-trigger>svg{flex:none;color:var(--muted)}
+.choice-trigger>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choice-trigger:is(:hover,[aria-expanded=true]){border-color:var(--pale)}
+.choice-menu,.account-menu,.period-menu{
+  z-index:70;border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  padding:5px;border-radius:13px;box-shadow:0 8px 30px #0002,0 1px 5px #0001;font-size:14px;outline:none
+}
+.choice-menu{min-width:max(150px,var(--radix-dropdown-menu-trigger-width));max-height:min(330px,var(--radix-dropdown-menu-content-available-height));overflow:auto;overscroll-behavior:contain}
+.choice-menu [role=menuitemradio]{padding:9px 12px;border-radius:8px;justify-content:space-between;outline:none;cursor:pointer}
+.choice-menu [data-highlighted],.account-options button:is(:hover,:focus-visible),.period-menu button:hover{background:var(--soft)}
+.choice-menu [aria-checked=true]{font-weight:600}
+.period-menu{width:248px;padding:11px;max-height:var(--radix-popover-content-available-height);overflow:auto}
+.period-menu>div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:9px}
+.period-menu>div button{text-align:center;padding:8px 0;border-radius:8px}
+.period-menu>div button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.account-trigger{justify-content:start}
+.account-trigger svg{margin-left:auto}
+.account-trigger .service-logo{width:21px;height:21px}
+.account-menu{width:min(504px,calc(100vw - 32px));max-height:min(510px,var(--radix-popover-content-available-height));display:flex;flex-direction:column;padding:7px;border-radius:16px}
+.account-search{margin:3px 5px 7px;padding:0 12px;background:var(--wash);border-radius:9px;color:var(--muted);border:1px solid var(--line)}
+.account-search:focus-within{border-color:var(--pale)}
+.account-search input{height:39px;min-width:0;width:100%;color:var(--ink);outline:none}
+.account-options{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.account-options button{width:100%;border-radius:9px;padding:11px 12px;gap:13px;overflow-wrap:anywhere}
+.account-options button[aria-pressed=true]{background:var(--soft)}
+.account-options button:focus-visible{outline-offset:-2px}
+.account-options button>svg{margin-left:auto;flex:none}
+.account-options button>span+span{margin-left:auto;text-align:right;flex:none;max-width:44%}
+.account-options button>span+span+svg{margin-left:0}
+.account-options small{font-size:12px;margin-top:2px}
+.account-options p{padding:18px;text-align:center}
+@keyframes rise-in{from{transform:translateY(100%)}}
+@keyframes rise-out{to{transform:translateY(100%)}}
+@media(max-width:750px){
+  .membership-dialog:not(.login-dialog),.sheet{
+    inset:auto 0 0;width:100%;height:auto;max-height:92dvh;border-radius:21px 21px 0 0;
+    padding-bottom:max(24px,env(safe-area-inset-bottom));animation:rise-in .24s cubic-bezier(.2,.76,.26,1)
+  }
+  .membership-dialog:not(.login-dialog){padding-inline:18px;gap:15px}
+  .membership-dialog:not(.login-dialog)[data-state=closed],.sheet[data-state=closed]{animation:rise-out .18s ease}
+  .membership-dialog [data-slot=dialog-title]{font-size:18px}
+  .account-search input{font-size:16px}
+  .filters button:focus-visible{outline-offset:-2px}
+  .choice-menu [role=menuitemradio]{min-height:42px}
+  .account-options button{padding:10px 8px;gap:9px}
+  .account-options small{font-size:11px}
+  .report-list summary{gap:9px}
+  .renewal-history-summary strong,.payment-dialog .report-period-total{font-size:20px}
+}
+
+/* 订阅卡面与原地编辑 */
+.membership-dialog.subscription-sheet{
+  padding-bottom:0;gap:14px;grid-template-rows:auto 1fr;scroll-padding-bottom:98px
+}
+.membership-dialog.subscription-sheet>[data-slot=dialog-header]{padding:16px 46px 12px 0}
+.editor-heading,.editor-summary,.name-search,.setting-row,.setting-row>span,.editor-save,.editor-form summary{
+  display:flex;align-items:center;gap:8px
+}
+.editor-heading,.setting-row,.editor-form summary{justify-content:space-between}
+.editor-heading{min-height:34px}
+.editor-heading .icon-button{background:var(--soft);border-radius:50%}
+.account-actions{z-index:70}
+.account-actions [data-disabled]{opacity:.5}
+.editor-form{display:flex;flex-direction:column;font-size:15px;min-width:0}
+.editor-form fieldset{flex:1}
+.editor-form .face{aspect-ratio:auto;height:clamp(160px,21vh,200px);--pad:22px}
+.editor-form .identity{flex:1}
+.editor-form .identity b{font-size:22px}
+.editor-form .status{display:none}
+.editor-form .plan{max-width:100%}
+.editor-summary{display:grid;grid-template-columns:1fr 1fr auto;margin:20px 0;overflow-wrap:anywhere}
+.editor-summary b{font-size:20px}
+.editor-summary>div+div{border-left:1px solid var(--line);padding-left:18px}
+.editor-summary .button{height:42px}
+.editor-summary #renewal-hint{color:var(--text);font-size:14px;text-align:right}
+.name-search{background:var(--soft);border-radius:12px;padding:0 13px;position:relative;margin:19px 0 12px;color:var(--muted)}
+.name-search input{min-width:0;flex:1;color:var(--ink);height:44px;font-size:16px;outline:none}
+.name-search:focus-within{box-shadow:0 0 0 2px var(--pale)}
+.brand-suggestions{position:absolute;inset:calc(100% + 5px) 0 auto;z-index:2;padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:13px;box-shadow:0 12px 28px #0002;max-height:231px;overflow:auto;overscroll-behavior:contain}
+.brand-suggestions button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 11px;border-radius:8px;color:var(--ink)}
+.brand-suggestions button:hover{background:var(--soft)}
+.brand-suggestions .service-logo{width:23px;height:23px}
+.setting-row,.editor-form summary{min-height:50px;padding-block:5px;border-bottom:1px solid var(--line);font-weight:500}
+.setting-row input{text-align:right;min-width:0;max-width:65%;color:var(--text);font-weight:400;height:36px}
+.setting-row input[type=number]{appearance:textfield;width:5ch;font-variant-numeric:tabular-nums}
+.setting-row input::-webkit-inner-spin-button{appearance:none}
+.setting-row>span{gap:4px}
+.setting-row>span input{text-align:center;width:3.5ch;border-radius:6px}
+.setting-row input:focus{border-radius:6px;background:var(--wash)}
+.setting-row [data-slot=switch]{scale:1.23;margin-right:5px}
+.setting-row .choice-trigger{border:0;width:auto;max-width:60%;background:transparent;padding-inline:4px;gap:5px;font-size:15px}
+.amount-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:60px}
+.amount-row input[type=number]{width:100%;max-width:none;font-size:24px;letter-spacing:-.5px;font-weight:600;color:var(--ink)}
+.inline-currency .choice-trigger{color:var(--muted);max-width:none}
+.cycle-options{background:var(--soft);border-radius:10px;display:grid;grid-template-columns:repeat(4,1fr);padding:3px;width:70%}
+.cycle-options button{height:30px;border-radius:7px;text-align:center;font-size:14px;color:var(--muted)}
+.cycle-options [aria-pressed=true]{color:var(--ink);background:var(--paper);box-shadow:0 1px 4px #0001}
+.editor-form summary{list-style:none;justify-content:flex-start}
+.editor-form summary span{margin-left:auto;font-weight:400;color:var(--muted)}
+.editor-form summary::-webkit-details-marker{display:none}
+.editor-form summary:after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 7px 0 4px}
+.editor-form summary:not(:has(span)):after{margin-left:auto}
+.editor-form [open] summary:after{transform:rotate(135deg)}
+.editor-form .form-field,.editor-form details .text-action{margin-block:12px}
+.editor-save{position:sticky;bottom:0;background:var(--paper);padding:14px 0 max(20px,env(safe-area-inset-bottom));z-index:1}
+.editor-save button{min-height:48px;font-size:16px;flex:1;border-radius:12px}
+.editor-save .primary{flex:1.75}
+@media(max-width:750px){
+  .membership-dialog.subscription-sheet{height:92dvh;gap:10px}
+  .editor-form .face{height:154px;--pad:17px}
+  .editor-form .identity b{font-size:19px}
+  .editor-form .cost b{font-size:22px}
+  .editor-form .cost.long-price b{font-size:14px}
+  .editor-form .when b{font-size:14px}
+  .editor-summary{margin:14px 0;gap:6px}
+  .editor-summary b{font-size:16px}
+  .editor-summary small{font-size:12px}
+  .editor-summary>div+div{padding-left:9px}
+  .editor-summary .button{padding-inline:9px;font-size:13px}
+  .setting-row,.editor-form summary{min-height:46px;font-size:14px}
+  .setting-row input,.more-settings .form-field textarea{font-size:16px}
+  .cycle-options button{font-size:13px}
+  .editor-save{padding-block:10px max(12px,env(safe-area-inset-bottom))}
+  .editor-save button{min-height:44px}
+}

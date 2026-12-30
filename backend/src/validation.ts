@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { categories, normalizeCategory } from "../../shared/subscriptions.ts";
+import { aliasError, categories, normalizeAlias, normalizeCategory, validAlias } from "../../shared/subscriptions.ts";
 import { currencyCodes, type CurrencySnapshot } from "../../shared/currency.ts";
 import { ApiError } from "./errors.ts";
 
@@ -53,6 +53,7 @@ export const subscriptionObject = z.object({
   renewalAnchorDate: dateSchema.optional(),
   id: idSchema,
   name: z.string().trim().min(1,"请填写会员名称。").max(60),
+  alias: z.string().transform(normalizeAlias).refine(validAlias, aliasError).optional(),
   plan: z.string().trim().max(80),
   category: z.preprocess(normalizeCategory, z.enum(categories)),
   amount: z.number().finite().min(0).max(10_000_000).refine(n => Math.abs(Math.round(n * 100) - n * 100) < 0.00001, "金额最多保留两位小数。"),

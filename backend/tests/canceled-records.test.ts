@@ -105,10 +105,10 @@ test("migration 009 removes legacy voids and undos while protecting other active
   const undone=service.execute(1,{action:"renew",id:third.id,version:0});
   db.prepare("UPDATE subscription_renewal_logs SET undone_at=created_at,undo_until=NULL WHERE id=?").run(undone.renewal!.id);
   const before=reports(payments.all(1),service.list(1).items),coverage=item.coverageStartDate;
-  db.exec("DROP TABLE subscription_billing_facts; PRAGMA user_version=8");db.close();
+  db.exec("DROP TABLE api_tokens; ALTER TABLE subscriptions DROP COLUMN alias; DROP TABLE subscription_billing_facts; PRAGMA user_version=8");db.close();
   migrated=openDatabase(filename);
   const saved=new RenewalHistory(migrated),subscriptions=new SubscriptionService(migrated,"Asia/Shanghai");
-  assert.equal(migrated.prepare("PRAGMA user_version").get()!.user_version,10);
+  assert.equal(migrated.prepare("PRAGMA user_version").get()!.user_version,13);
   assert.deepEqual(saved.list(1).logs,[]);assert.equal(saved.list(2).total,1);
   assert.equal(saved.facts(1).length,2);assert.deepEqual(saved.facts(2),[]);
   assert.equal(subscriptions.list(1).items.find(record=>record.id===item.id)!.coverageStartDate,coverage);

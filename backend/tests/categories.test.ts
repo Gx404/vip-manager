@@ -56,16 +56,16 @@ test("v6 category migration preserves money, dates, owners and history, and runs
   const others = otherTables.map(snapshot);
   db.close(); db = openDatabase(path);
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 10);
+    assert.equal(db.prepare("PRAGMA user_version").get()!.user_version, 13);
     assert.equal(db.prepare("PRAGMA integrity_check").get()!.integrity_check, "ok");
     const after = snapshot("subscriptions");
     assert.equal(after.length, before.length);
     for (const [index, old] of before.entries()) {
       const {rate_pending, ...actual} = after[index], category = expected.get(String(old.id))!;
-      if (category === old.category) assert.deepEqual(actual, {...old});
+      if (category === old.category) assert.deepEqual(actual, {...old, alias: ""});
       else {
         assert.ok(Number(actual.updated_at) > Number(old.updated_at));
-        assert.deepEqual({ ...actual }, { ...old, category, version: Number(old.version) + 1, updated_at: actual.updated_at });
+        assert.deepEqual({ ...actual }, { ...old, alias: "", category, version: Number(old.version) + 1, updated_at: actual.updated_at });
       }
     }
     otherTables.forEach((table, index) => assert.deepEqual(snapshot(table).map(row=>{const {payment_json,previous_rate_pending,...rest}=row;return rest;}), others[index].map(row=>({...row}))));

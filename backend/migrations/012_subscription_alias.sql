@@ -1,0 +1,1 @@
+ALTER TABLE subscriptions ADD COLUMN alias TEXT NOT NULL DEFAULT '';

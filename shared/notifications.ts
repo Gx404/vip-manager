@@ -3,7 +3,7 @@ export const DEFAULT_BARK_SERVER_URL = "https://api.day.app";
 export type DeliveryState = "pending" | "sent" | "failed" | "uncertain";
 export type DeliveryHistory = {
   testAvailableAt: number;
-  recent: Array<{ kind: "test" | "reminder"; name: string; status: DeliveryState; updatedAt: number; error: string | null }>;
+  recent: Array<{ kind: "test" | "reminder"; name: string; alias?: string; status: DeliveryState; updatedAt: number; error: string | null }>;
 };
 
 export type EmailStatus = DeliveryHistory & {

@@ -1,3 +1,4 @@
+import { useDialogDraft } from "./ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import type { EmailSettingsValue, EmailSettingsView } from "../../../shared/notifications.ts";
@@ -29,6 +30,10 @@ export function EmailSettingsForm({ onCancel, onSaved, onBusyChange }: Props) {
     finally { if (alive.current) setLoading(false); }
   }, []);
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [load]);
+
+  useDialogDraft(Boolean(!saving && draft && settings && (password ||
+    (Object.keys(draft) as (keyof EmailSettingsValue)[]).some(key => draft[key] !== settings[key]) ||
+    time !== String(settings.reminderHour).padStart(2,"0") + ":" + String(settings.reminderMinute).padStart(2,"0"))));
 
   const locked = (field: keyof EmailSettingsValue | "password") => settings?.lockedFields.includes(field) ?? false;
   const updateUsername = (username: string) => setDraft(current => current && ({ ...current, username,

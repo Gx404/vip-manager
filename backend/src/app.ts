@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
-import { AuthService } from "./auth.ts";
+import { AuthService, tokenScopes } from "./auth.ts";
 import { SubscriptionService } from "./subscriptions.ts";
 import { ApiError } from "./errors.ts";
 import type { Config } from "./config.ts";
@@ -23,6 +23,21 @@ function tokenFromCookie(value: string | undefined): string {
   return matches.length === 1 ? matches[0].slice(cookieName.length + 1) : "";
 }
 const loginSchema = z.object({ username: z.string().min(1).max(60), password: z.string().min(1).max(PASSWORD_MAX_LENGTH) }).strict();
+const tokenSchema = z.object({
+  name: z.string().trim().min(1).max(60).refine(value => !/[\p{Cc}\p{Cf}]|vip_[\w-]{43}/u.test(value), "请使用简短的用途名称。"),
+  scopes: z.enum(tokenScopes).default("read"),
+}).strict();
+
+// 只读和读写令牌仅能访问显式列出的业务接口。
+const readable = new Set([
+  "/api/dashboard", "/api/subscriptions", "/api/subscriptions/history", "/api/exchange-rate",
+  "/api/payments", "/api/payments/reconciliation", "/api/payments/pending-periods",
+]);
+const writable = new Set([
+  "/api/subscriptions", "/api/subscriptions/history/delete", "/api/payments/backfill",
+  "/api/payments/confirm", "/api/payments/void", "/api/payments/date", "/api/payments/update",
+]);
+const scopeDenied = () => new ApiError(403, "API 令牌无权执行此操作。", "INSUFFICIENT_SCOPE");
 
 /** Build the independent HTTP API. Caller owns server lifecycle and database cleanup. */
 type Notifications = Pick<EmailNotificationService, "status" | "sendTest"> &
@@ -61,8 +76,27 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
       res.sendStatus(204);
       return;
     }
+    const authorization = req.headersDistinct.authorization;
+    if (authorization) {
+      const { user, scopes, tokenId } = auth.bearer(authorization.length === 1 ? authorization[0] : "");
+      const allowed = (scopes === "full" && /^\/api\//i.test(req.path))
+        || (req.method === "GET" && readable.has(req.path))
+        || (req.method === "POST" && scopes === "read_write" && writable.has(req.path));
+      if (!allowed) return next(scopeDenied());
+      res.locals.user = user;
+      res.locals.scopes = scopes;
+      res.locals.tokenId = tokenId;
+    }
+    next();
+  });
+  // 与登录、退出使用相同的 Express 匹配规则，含大小写变体和可选尾斜线。
+  app.all(["/api/auth/login", "/api/auth/logout"], (_req,res,next) => {
+    if (res.locals.tokenId) return next(scopeDenied());
+    next();
+  });
+  app.use((req,res,next) => {
     if (!["GET","HEAD"].includes(req.method)) {
-      if (req.get("X-Requested-With") !== "membership-dashboard") return next(new ApiError(403,"请求校验失败，请刷新页面。","CSRF_REJECTED"));
+      if (!res.locals.scopes && req.get("X-Requested-With") !== "membership-dashboard") return next(new ApiError(403,"请求校验失败，请刷新页面。","CSRF_REJECTED"));
       if (!req.is("application/json")) return next(new ApiError(415,"接口只接受 JSON 请求。"));
     }
     next();
@@ -73,15 +107,21 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
   const backupJson = express.json({ limit: "20mb", strict: true });
   app.use((req,res,next) => {
     // Authenticate before buffering a potentially large private import request.
-    if (req.path === "/api/backup/import" || req.path === "/api/backup/preview") {
-      if (!auth.session(tokenFromCookie(req.get("Cookie")))) return next(new ApiError(401,"请先登录自己的管理员账号。","AUTH_REQUIRED"));
+    if (/^\/api\/backup\/(import|preview)\/?$/i.test(req.path)) {
+      if (res.locals.scopes !== "full" && !auth.session(tokenFromCookie(req.get("Cookie")))) return next(new ApiError(401,"请先登录自己的管理员账号。","AUTH_REQUIRED"));
       return backupJson(req,res,next);
     }
-    if (req.path.startsWith("/api/payments/")) {
-      if (!auth.session(tokenFromCookie(req.get("Cookie")))) return next(new ApiError(401,"请先登录。","AUTH_REQUIRED"));
+    if (/^\/api\/payments\//i.test(req.path)) {
+      if (!res.locals.tokenId && !auth.session(tokenFromCookie(req.get("Cookie")))) return next(new ApiError(401,"请先登录。","AUTH_REQUIRED"));
       return paymentJson(req,res,next);
     }
     return smallJson(req,res,next);
+  });
+  app.use((req,res,next) => {
+    // 上传期间可能已退出或吊销，在进入业务路由前复核。
+    if (res.locals.tokenId) auth.recordTokenUse(res.locals.tokenId);
+    else res.locals.user = auth.session(tokenFromCookie(req.get("Cookie")));
+    next();
   });
 
   app.get("/api/health", (_req,res) => {
@@ -102,11 +142,11 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
     res.json({ signedOut:true });
   });
   // Public reading is an explicit deployment choice. Editing always goes through authentication below.
-  app.get("/api/dashboard", (req,res) => {
-    const user = auth.session(tokenFromCookie(req.get("Cookie")));
+  app.get("/api/dashboard", (_req,res) => {
+    const user = res.locals.user;
     const today=dateInTimeZone(new Date(),config.timeZone);
     if (user) {
-      res.json({ items: subscriptions.list(user.id).items, canManage: true, publicDashboard: config.publicDashboard,
+      res.json({ items: subscriptions.list(user.id).items, canManage: res.locals.scopes !== "read", publicDashboard: config.publicDashboard,
         today,timeZone:config.timeZone,spending:spendingSummary(payments.all(user.id),today) });
       return;
     }
@@ -116,11 +156,19 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
     res.json({ items: subscriptions.listPublic(), canManage: false, publicDashboard: true,
       today,timeZone:config.timeZone,spending:spendingSummary(payments.all(owner),today) });
   });
-  app.use("/api", (req,res,next) => {
-    const user = auth.session(tokenFromCookie(req.get("Cookie")));
-    if (!user) return next(new ApiError(401,"请先登录自己的管理员账号。","AUTH_REQUIRED"));
-    res.locals.user = user;
+  app.use("/api", (_req,res,next) => {
+    if (!res.locals.user) return next(new ApiError(401,"请先登录自己的管理员账号。","AUTH_REQUIRED"));
     next();
+  });
+  app.get("/api/tokens", (_req,res) => res.json({ items: auth.listTokens(res.locals.user.id) }));
+  app.post("/api/tokens", (req,res) => {
+    const { name, scopes } = tokenSchema.parse(req.body);
+    res.status(201).json(auth.createToken(res.locals.user.id, name, scopes));
+  });
+  app.post("/api/tokens/revoke", (req,res) => {
+    const { id } = z.object({ id: idSchema }).strict().parse(req.body);
+    auth.revokeToken(res.locals.user.id, id);
+    res.json({ revoked: true });
   });
   app.get("/api/auth/session", (_req,res) => res.json({ user:res.locals.user }));
   app.get("/api/notifications/settings", (_req,res) => res.json(emailSettings.get(res.locals.user.id)));
@@ -182,6 +230,7 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
   });
   app.post("/api/backup/import", (req,res) => res.json(backups.import(res.locals.user.id,req.body)));
   app.post("/api/subscriptions", async (req,res) => {
+    if (res.locals.scopes === "read_write" && !["create","update","delete","renew","undoRenew"].includes(req.body?.action)) throw scopeDenied();
     if (["create","update"].includes(req.body.action) && req.body.item?.ratePending) {
       const draft = req.body.item;
       const purchaseDate = draft.purchaseDate ?? draft.startDate;
@@ -207,7 +256,8 @@ export function createApp(db: DatabaseSync, config: Config, notifications?: Noti
       if (error.status === 429) res.set("Retry-After",String(error.retryAfterSeconds ?? 900));
       res.status(error.status).json({ error:error.message,code:error.code });
     } else if (error instanceof z.ZodError) {
-      res.status(400).json({ error:"提交内容不正确：" + (error.issues[0]?.message ?? "请检查输入。"),code:"INVALID_INPUT" });
+      const message = (error.issues[0]?.message ?? "请检查输入。").replace(/vip_[\w-]{43}/g, "[已隐藏]");
+      res.status(400).json({ error:"提交内容不正确：" + message,code:"INVALID_INPUT" });
     } else if (error?.type === "entity.parse.failed") {
       res.status(400).json({ error:"JSON 格式不正确。",code:"INVALID_JSON" });
     } else if (error?.type === "entity.too.large") {

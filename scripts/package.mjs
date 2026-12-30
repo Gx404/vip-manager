@@ -12,6 +12,11 @@ try {
   staging=await mkdtemp(join(outputs,"stage-"));
   const release=join(staging,"vip-manager-server");
   await mkdir(release);
+  // MCP 仅打包入口、工具和说明，避免带入本地客户端配置。
+  await mkdir(join(release,"mcp"));
+  for (const file of ["server.mjs","tools.mjs","README.md"]) {
+    await cp(join(root,"mcp",file),join(release,"mcp",file));
+  }
   const allowed=new Set(["frontend","backend","shared","docs","scripts",".github","package.json","package-lock.json","README.md","SECURITY.md","CONTRIBUTING.md","CHANGELOG.md","THIRD_PARTY_NOTICES.md","LICENSE","compose.yaml",".env.example",".gitignore",".gitattributes",".dockerignore","启动前后端.bat"]);
   for(const entry of await readdir(root,{withFileTypes:true})) {
     if(!allowed.has(entry.name))continue;

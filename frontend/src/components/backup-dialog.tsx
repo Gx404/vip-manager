@@ -79,7 +79,7 @@ export function BackupDialog({ open, onOpenChange, onImported }: Props) {
 
   return <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value); }}>
     <DialogContent className="membership-dialog backup-dialog">
-      <CompactDialogHeader title="数据备份与恢复" helpLabel="备份与导入说明" help={<><p>JSON 包含订阅、私人备注、续费锚点和流水，不含密码、会话或服务器配置，请妥善保管。</p><p>支持最多 2,000 条订阅、10,000 条流水、20 MB。更大规模或连同账号迁移，请联系管理员处理。</p><p>导入不执行扣款；自动续费的到期记录在后台检查时推进，导入流水不支持快捷撤销。</p></>} />
+      <CompactDialogHeader title="数据备份与恢复" helpLabel="备份与导入说明" help={<><p>JSON 包含订阅、别名、私人备注、续费锚点和流水，不含密码、会话或服务器配置，请妥善保管。</p><p>支持最多 2,000 条订阅、10,000 条流水、20 MB。更大规模或连同账号迁移，请联系管理员处理。</p><p>导入不执行扣款；自动续费的到期记录在后台检查时推进，导入流水不支持快捷撤销。</p></>} />
       <div className="backup-actions">
         <button className="button secondary" disabled={busy} onClick={() => void exportCurrent()}><Download size={16} />下载当前备份</button>
         <label className="backup-file"><Upload size={16} />选择 JSON

@@ -7,7 +7,7 @@ RUN npm ci --workspace @vip-manager/frontend --include-workspace-root
 COPY frontend frontend
 COPY shared shared
 ARG VITE_API_BASE_URL=/api
-ARG VITE_APP_TITLE="VIP Manager"
+ARG VITE_APP_TITLE="VIP"
 ARG VITE_TIME_ZONE=Asia/Taipei
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_APP_TITLE=${VITE_APP_TITLE} VITE_TIME_ZONE=${VITE_TIME_ZONE}
 RUN npm run build --workspace @vip-manager/frontend

@@ -1,34 +1,125 @@
-import { ArrowUpRight, CalendarDays, CircleAlert, LayoutGrid, Wallet } from "lucide-react";
-import { remaining, stateOf, type Subscription } from "@/lib/subscriptions";
-import { formatCurrency } from "../../../shared/currency.ts";
+import { useMemo, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { PaymentCategories, PaymentDetails } from "./payment-details";
+import { spendingOverview } from "@/lib/spending-overview";
 import type { SpendingSummary } from "../../../shared/payment-reports.ts";
+import type { Subscription } from "@/lib/subscriptions";
+import { price, type LedgerState } from "@/lib/wallet";
 
-type Props = { items: Subscription[]; today: string; spending?: SpendingSummary; canManage: boolean; onCosts: () => void };
+type Props = {
+  items: Subscription[];
+  today: string;
+  spending?: SpendingSummary;
+  ledger: LedgerState;
+  canManage: boolean;
+  retry: () => void;
+  report: (period: string) => void;
+};
 
-/** Four compact tiles use the same overview hierarchy as the probe dashboard. */
-export function DashboardOverview({ items, today, spending, canManage, onCosts }: Props) {
-  const active = items.filter(item => remaining(item, today) >= 0);
-  const activeCount = active.length;
-  const counts = { healthy: 0, soon: 0, expired: 0 };
-  for (const item of items) counts[stateOf(item, today)]++;
-  const SpendingCard = canManage ? "button" : "div";
+type Report = ReturnType<typeof spendingOverview>["yearly"];
 
-  return <section className="overview" aria-label="订阅总览">
-    <div className="summary-card subscription-summary">
-      <div className="summary-label">有效订阅<LayoutGrid aria-hidden="true" /></div>
-      <div className="summary-number">{activeCount}<span>/ {items.length} 项</span></div>
-      <div className="overview-bars" aria-hidden="true">{Array.from({length: 12}, (_, n) => <i key={n} className={n < Math.round(activeCount / Math.max(1, items.length) * 12) ? "" : "expired"} />)}</div>
-    </div>
-    <div className={`summary-card attention-summary${counts.soon ? " has-attention" : ""}`}>
-      <div className="summary-label">待关注<CircleAlert aria-hidden="true" /></div>
-      <div className="summary-number">{counts.soon}<span>项</span></div>
-      <div className="status-legend" aria-label="订阅状态分布"><span className="soon" title="按各订阅的提前提醒设置">临期 <b>{counts.soon}</b></span><span className="expired" title="在分类栏的「已过期」中查看">已过期 <b>{counts.expired}</b></span></div>
-    </div>
-    <SpendingCard className={`summary-card spending-summary${canManage ? " clickable" : ""}`} onClick={canManage ? onCosts : undefined} aria-label={canManage ? "本月支出，查看已付款明细" : "本月支出"}>
-      <div className="summary-label">本月支出<Wallet aria-hidden="true" /></div>
-      <div className="summary-number">{spending ? spending.monthMissingRates===spending.monthCount&&spending.monthCount>0 ? <span>汇率待补</span> : <><small>¥</small>{formatCurrency(spending.monthTotal, "CNY")}</> : "—"}</div>
-      <div className="spending-bottom"><span>{spending ? spending.monthMissingRates ? `${spending.monthMissingRates} 笔汇率待补，未计入` : `${spending.monthCount} 笔已付款 · 按付款日期` : "正在读取已付款金额"}</span>{canManage && <span className="summary-link">明细<ArrowUpRight size={13} aria-hidden="true" /></span>}</div>
-    </SpendingCard>
-    <div className="summary-card annual-summary"><div className="summary-label">年度支出<CalendarDays aria-hidden="true" /></div><div className="summary-number">{spending ? spending.yearMissingRates===spending.yearCount&&spending.yearCount>0 ? <span>汇率待补</span> : <><small>¥</small>{formatCurrency(spending.yearTotal, "CNY")}</> : "—"}</div><div className="spending-bottom">{spending ? spending.yearMissingRates ? `${spending.yearMissingRates} 笔汇率待补，未计入` : `${today.slice(0,4)} 年 · ${spending.yearCount} 笔已付款` : "正在读取已付款金额"}</div></div>
-  </section>;
+function amount(total?: number, count?: number, missing?: number) {
+  return total === undefined ? "—" : missing && missing === count ? "汇率待补" : price(total);
+}
+
+function CategoryChart({ current, period }: { current: Report; period: string }) {
+  const [selection, select] = useState<string | null>(null);
+  const [hover, setHover] = useState("");
+  const [focus, setFocus] = useState("");
+  const categories = current.categories;
+  const selected = categories.find(c => c.id === selection);
+
+  function interaction(c: Report["categories"][number], index: number) {
+    return {
+      className: "category tone" + (index % 5) + ((hover || focus) === c.id ? " preview" : ""),
+      "aria-label": c.label + " " + amount(c.amount, c.count, c.missingRates) + " 实付明细",
+      "aria-haspopup": "dialog" as const,
+      onMouseEnter: () => setHover(c.id),
+      onMouseLeave: () => setHover(""),
+      onFocus: () => { setHover(""); setFocus(c.id); },
+      onBlur: () => setFocus(""),
+      onClick: () => { setHover(""); select(c.id); },
+    };
+  }
+
+  return (
+    <>
+      <div className="segments">
+        {categories.map((c, n) => c.amount > 0 && (
+          <button key={c.id} style={{ flexGrow: c.amount / current.total * 100 }} {...interaction(c, n)}><i /></button>
+        ))}
+      </div>
+      <div className="keyline">
+        {categories.map((c, n) => (
+          <button key={c.id} {...interaction(c, n)}>
+            <span><i />{c.label}</span>
+            <strong>{amount(c.amount, c.count, c.missingRates)}</strong>
+          </button>
+        ))}
+      </div>
+      <Dialog open={selection !== null} onOpenChange={(open) => { if (!open) select(null); }}>
+        <DialogContent className="membership-dialog payment-dialog" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{selected ? "实付明细" : period + " · 全部付款分类"}</DialogTitle>
+          </DialogHeader>
+          {selected ? (
+            <div>
+              <PaymentDetails report={current} category={selected} periodLabel={period} />
+              <button className="text-action" onClick={() => select("")}>全部付款分类</button>
+            </div>
+          ) : <PaymentCategories report={current} select={select} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export function DashboardOverview({ items, today, ledger, spending, report, canManage, retry }: Props) {
+  const [selected, setSelected] = useState(0);
+  const month = today.slice(0, 7);
+  const year = today.slice(0, 4);
+  const data = useMemo(() => {
+    if (canManage && ledger.data) return spendingOverview(ledger.data.logs, items, today);
+  }, [canManage, ledger.data, items, today]);
+  const periods = [
+    { label: "本月", key: month, current: data?.monthly,
+      total: spending?.monthTotal, count: spending?.monthCount, missing: spending?.monthMissingRates },
+    { label: "本年", key: year, current: data?.yearly,
+      total: spending?.yearTotal, count: spending?.yearCount, missing: spending?.yearMissingRates },
+  ];
+  const Readout = canManage ? "button" : "div";
+
+  return (
+    <section className="metrics" aria-label="订阅总览">
+      {periods.map(({ key, current, total, count, missing }, n) => {
+        const payments = current?.selectedCount ?? count;
+        const pending = current?.missingRates ?? missing;
+        return (
+          <Readout key={key} className="readout" inert={selected !== n}
+            onClick={canManage ? () => report(key) : undefined} title={canManage ? "查看支出分析" : undefined}>
+            <span className="ledgerTitle">已实付<small>CNY</small></span>
+            <strong className="amount">{amount(current?.total ?? total, payments, pending)}</strong>
+            <span className="subline">
+              {payments !== undefined && <span>{payments} 笔</span>}
+              {!!pending && <span className="missing">{pending} 笔缺汇率未计金额</span>}
+            </span>
+          </Readout>
+        );
+      })}
+      <div className="switcher">
+        {periods.map(({ label }, n) => (
+          <button key={label} aria-pressed={selected === n} onClick={() => setSelected(n)}>{label}</button>
+        ))}
+      </div>
+      {!data ? (
+        <small className="composition">{!canManage ? (spending ? "公开汇总 · 登录后查看实付明细" : "登录后查看实付账本") :
+          ledger.error ? <button onClick={retry}>实付明细读取失败，点击重试</button> : "正在读取实付明细…"}</small>
+      ) : periods.map(({ label, key, current }, n) => (
+        <div key={key} className="composition" inert={selected !== n}>
+          {current?.categories.length ? <CategoryChart current={current} period={key} />
+            : <small>{label}暂无实付记录</small>}
+        </div>
+      ))}
+    </section>
+  );
 }

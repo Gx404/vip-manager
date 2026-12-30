@@ -170,7 +170,7 @@ export class BackupService {
           .run(owner,item.id,item.name,item.plan,item.category,Math.round(item.amount*(item.fxRateToCny ?? 1)*100),item.cycle,item.customDays,item.startDate,
             item.endDate,item.reminderDays,Number(item.autoRenew),item.note,item.color,item.currency ?? "CNY",item.purchaseDate ?? item.startDate,item.fxRateToCny ?? 1,item.fxRateDate ?? item.purchaseDate ?? item.startDate,item.fxRateSource ?? "manual",Math.round(item.amount*100),version,Date.now(),item.renewalAnchorDate);
         importedSubscriptions++;
-        this.db.prepare("UPDATE subscriptions SET rate_pending=? WHERE user_id=? AND id=?").run(Number(Boolean(item.ratePending)),owner,item.id);
+        this.db.prepare("UPDATE subscriptions SET rate_pending=?,alias=? WHERE user_id=? AND id=?").run(Number(Boolean(item.ratePending)),item.alias ?? "",owner,item.id);
       }
       for (const log of input.backup.renewalLogs) {
         if(this.db.prepare("SELECT id FROM subscription_billing_facts WHERE user_id=? AND id=?").get(owner,log.id))continue;

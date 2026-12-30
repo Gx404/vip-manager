@@ -1,0 +1,2 @@
+-- 仅更新数据，不改变表结构。database.ts 在本迁移事务中调用 reclassifyOtherServices，
+-- 复用前端的品牌与关键词规则，归类成功后才提交 user_version=11。

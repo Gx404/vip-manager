@@ -1,3 +1,4 @@
+import { useDialogDraft } from "./ui/dialog";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/api";
@@ -20,6 +21,7 @@ export function BarkSettingsForm({ status, sending, cooldown, onSaved, onBusyCha
   const inFlight = useRef(false);
   const addressChanged = draft.serverUrl.trim().replace(/\/+$/, "") !== status.serverUrl;
   const dirty = draft.enabled !== status.enabled || addressChanged || draft.iconUrl !== status.iconUrl || draft.group !== status.group || Boolean(key);
+  useDialogDraft(dirty && !saving);
   const schedule = String(status.reminderHour).padStart(2, "0") + ":" + String(status.reminderMinute).padStart(2, "0");
 
   async function save() {
